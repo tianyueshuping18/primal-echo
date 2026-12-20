@@ -434,9 +434,9 @@ export const ACHIEVEMENTS = [
   { id:'team4',       name:'满编', desc:'四名角色全部上阵', test:()=> state.party.filter(Boolean).length === 4 },
   { id:'ending',      name:'风还在', desc:'走完第十章终章', test:()=> !!state.flags.ending },
   { id:'reactAll',    name:'反应学者', desc:'发现全部元素反应', test:()=> {
-      const names = new Set(['蒸发','熔化','融化','超导','感电','超载','绽放','激化','燃烧','扩散','结晶']);
-      const seen = Object.keys(state.reactionsSeen || {});
-      return ['蒸发','融化','超导','感电','超载','绽放','激化','燃烧','扩散','结晶'].every(k=> seen.includes(k));
+      const need = ['蒸发','融化','超导','感电','超载','绽放','激化','燃烧','扩散','结晶'];
+      const seen = state.reactionsSeen || {};
+      return need.every(k => !!seen[k]);
     } },
 ];
 export function checkAchievements(){
