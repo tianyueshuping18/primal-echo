@@ -1,0 +1,123 @@
+// 真浏览器 UI 巡游：把每个面板都用真实点击走一遍，抓 DOM 层错误
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+let puppeteer = null;
+try{ puppeteer = (await import('puppeteer')).default; }catch(e){}
+if(!puppeteer){ console.log('未安装 puppeteer，跳过 UI 巡游'); process.exit(0); }
+
+const EXEC = '/root/.cache/puppeteer/chrome/linux_arm-160.0.8195.19/chrome-linux-arm64/chrome';
+if(!existsSync(EXEC)){ console.log('未安装 Chromium，跳过 UI 巡游'); process.exit(0); }
+
+const PORT = 8151;
+const OUT = '/tmp/pe-shots';
+mkdirSync(OUT, { recursive: true });
+const fails = [];
+const ok = (m, x='')=> console.log('✓ ' + m + (x?'  '+x:''));
+const bad = (m, x='')=> { fails.push(m); console.log('✗ ' + m + (x?'  '+x:'')); };
+const check = (c, m, x='')=> c ? ok(m, x) : bad(m, x);
+
+const server = spawn('python3', ['-m','http.server', String(PORT), '--bind','127.0.0.1'], { cwd:'/root/workspace/games/primal-echo', stdio:'ignore' });
+const sleep = ms=> new Promise(r=>setTimeout(r, ms));
+await sleep(2000);
+
+const browser = await puppeteer.launch({ executablePath: EXEC, headless: 'new',
+  args: ['--no-sandbox','--disable-setuid-sandbox','--disable-dev-shm-usage','--use-gl=swiftshader','--enable-unsafe-swiftshader','--mute-audio'] });
+const errors = [];
+try{
+  const page = await browser.newPage();
+  await page.setViewport({ width: 820, height: 420, deviceScaleFactor: 1 });
+  page.on('pageerror', e=> errors.push('pageerror: ' + e.message));
+  page.on('console', m=>{ if(m.type() === 'error') errors.push('console: ' + m.text()); });
+  await page.goto(`http://127.0.0.1:${PORT}/index.html`, { waitUntil: 'domcontentloaded' });
+  await sleep(1200);
+  await page.click('#btnEnter'); await sleep(400);
+  await page.type('#nameInput', '巡游员');
+  await page.click('#btnCreate'); await sleep(900);
+
+  // 通过菜单按钮逐个打开面板
+  const panels = [
+    ['#btnDaily','每日委托'], ['#btnAch','成就'], ['#btnTrial','深渊回廊'],
+    ['#btnGuide','新手引导'], ['#btnSide','支线目标'], ['#btnRecall','首领回忆'],
+    ['#btnCodex','资料馆'],
+  ];
+  for(const [sel, name] of panels){
+    await page.keyboard.press('Escape'); await sleep(250);
+    await page.evaluate(()=> { const x = document.querySelector('.x[data-close]'); if(x) x.click(); });
+    await sleep(150);
+    // 从 HUD 的菜单键进入设置
+    await page.evaluate(()=> { document.querySelector('[data-act="menu"]').click(); });
+    await sleep(350);
+    const clicked = await page.evaluate((s)=>{ const b = document.querySelector(s); if(!b) return false; b.click(); return true; }, sel);
+    await sleep(350);
+    const title = await page.evaluate(()=> {
+      const h = document.querySelector('#overlayRoot .panel h2');
+      return h ? h.textContent : '';
+    });
+    check(clicked && title.length > 0, '面板可用：' + name, title);
+    if(name === '资料馆'){
+      // 切换五个 tab
+      const tabs = await page.evaluate(()=>{
+        const ts = [...document.querySelectorAll('#overlayRoot .tab')];
+        return ts.map(t=> t.textContent);
+      });
+      check(tabs.length >= 5, '资料馆：分页齐全', tabs.join('/'));
+      for(let i=0;i<tabs.length;i++){
+        await page.evaluate((idx)=>{ document.querySelectorAll('#overlayRoot .tab')[idx].click(); }, i);
+        await sleep(120);
+      }
+    }
+    if(name === '深渊回廊'){
+      await page.evaluate(()=>{ const b = [...document.querySelectorAll('#overlayRoot button')].find(x=> x.textContent.includes('进入回廊')); if(b) b.click(); });
+      await sleep(700);
+      const waveOrActive = await page.evaluate(()=> !!window.__game.trial.active);
+      check(waveOrActive, '深渊回廊：可进入');
+      await page.evaluate(()=> window.__game.endTrial());
+      await sleep(300);
+    }
+  }
+
+  // 2D/3D 切换按钮：应当写入偏好并重载页面
+  await page.evaluate(()=>{ document.querySelector('[data-act="menu"]').click(); });
+  await sleep(300);
+  await Promise.all([
+    page.waitForNavigation({ waitUntil: 'domcontentloaded', timeout: 15000 }).catch(()=>{}),
+    page.evaluate(()=>{ const b = document.querySelector('#btnMode'); if(b) b.click(); }),
+  ]);
+  await sleep(1200);
+  const mode = await page.evaluate(()=>{ try{ return localStorage.getItem('pe.mode'); }catch(e){ return null; } });
+  check(mode === '3d' || mode === '2d', '2D/3D 切换：写入偏好并重载', 'pe.mode=' + mode);
+  await page.evaluate(()=>{ try{ localStorage.setItem('pe.mode','2d'); }catch(e){} });
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await sleep(1000);
+  await page.evaluate(()=>{ document.getElementById('btnEnter')?.click(); });
+  await sleep(500);
+
+  // 章节切换按钮（先假装第一章已完成）
+  await page.evaluate(()=>{
+    const g = window.__game;
+    g.state.chains[1] = { index: g.state.chains[1] ? 6 : 6, progress: {} };
+    g.state.counters[1] = { kill: 12, totem: 3, chest: 6, boss: 1, talk: { lan: 1 } };
+  });
+  await page.keyboard.press('KeyM'); await sleep(400);
+  await page.evaluate(()=>{ const b = [...document.querySelectorAll('#overlayRoot button')].find(x=> x.textContent.includes('前往')); if(b) b.click(); });
+  await sleep(800);
+  const ch = await page.evaluate(()=> window.__game.state.chapter);
+  check(ch === 2, '章节：从地图面板可前往第二章', 'chapter=' + ch);
+  await page.screenshot({ path: OUT + '/08-chapter2.png' });
+
+  // 祈愿流程（真实点击）
+  await page.evaluate(()=>{ window.__game.state.primogems = 6000; });
+  await page.keyboard.press('KeyG'); await sleep(400);
+  await page.evaluate(()=>{ const b = [...document.querySelectorAll('#overlayRoot .wishbtn')][1]; if(b) b.click(); });
+  await sleep(1300);
+  const resultCards = await page.evaluate(()=> document.querySelectorAll('.rcard').length);
+  check(resultCards >= 10, '祈愿：十连结果卡渲染', 'cards=' + resultCards);
+  await page.screenshot({ path: OUT + '/09-wish.png' });
+
+  check(errors.length === 0, '全程控制台零报错', errors.slice(0,3).join(' | '));
+} finally {
+  await browser.close();
+  server.kill();
+}
+console.log(fails.length ? `✗ ${fails.length} 项失败` : 'UI 巡游通过 ✅');
+if(fails.length) process.exit(1);
