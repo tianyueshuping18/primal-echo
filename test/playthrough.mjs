@@ -103,6 +103,7 @@ key('KeyK'); frame(3);
 check((G.combat.cd[state.party[0]+'_skill']||0) > 0, '战斗：战技进入冷却');
 // 元素反应
 const eSlime = G.combat.spawnEnemy('slime_hydro', player.x + 42, player.y + 4);
+eSlime.maxHp = 5000; eSlime.hp = 5000;   // 排除被前一段 AoE 提前打死的可能
 frame(2);
 G.combat.hitEnemy(eSlime, { atk: 60, mult: 1, elem: 'hydro' });
 const auraAfterHydro = eSlime.aura;
