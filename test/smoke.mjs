@@ -91,10 +91,14 @@ assert(st.talentMult(tid, 'skill') > 1, '天赋：专精提升倍率 (' + st.tal
 
 // 武器精炼
 const w0 = state.weapons[0];
+state.weaponRef[w0] = 1;      // 前面 120 抽可能已经把精炼顶满，这里重置再测
 const r0 = st.refineOf(w0);
 st.addRefine(w0); st.addRefine(w0);
 assert(st.refineOf(w0) > r0, '武器精炼可提升 (' + r0 + '→' + st.refineOf(w0) + ')');
 assert(st.refineMult(w0) > 1, '精炼提高武器攻击占比 (' + st.refineMult(w0).toFixed(2) + '×)');
+for(let i=0;i<10;i++) st.addRefine(w0);
+assert(st.refineOf(w0) === 5, '精炼上限为 R5 (' + st.refineOf(w0) + ')');
+assert(st.addRefine(w0) === false, '满精炼后不再提升');
 
 // 好感度
 const aid = st.activeId();
