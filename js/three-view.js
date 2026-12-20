@@ -551,18 +551,18 @@ export class ThreeView {
     }
   }
 
-  updateCamera(dt, player, camYaw, moving){
+  updateCamera(dt, player, camYaw, moving, camPitch = 0.42){
     const px = player.x / this.ts - this.world.pxW/this.ts/2;
     const pz = player.y / this.ts - this.world.pxH/this.ts/2;
     this.playerRoot.position.set(px, 0, pz);
     // 面朝方向：2D 角度 → 3D 前向 (cos, 0, sin)
     this.playerRoot.rotation.y = Math.PI/2 - player.face;
-    let height = 4.2;
+    let height = 2.2 + camPitch * 5.2;
     const camTileX = Math.floor((this.camera.position.x + this.world.w/2) );
     const camTileZ = Math.floor((this.camera.position.z + this.world.h/2) );
     const ct = this.world.tileAt(camTileX, camTileZ);
     if(ct === 3 || ct === 5) height += 0.9;      // 石头/岩地：镜头抬高
-    const dist = 8.6;
+    const dist = 7.4 + (0.6 - camPitch) * 3.0;
     const cx = px + Math.sin(camYaw) * dist;
     const cz = pz + Math.cos(camYaw) * dist;
     const target = this.tmp.set(cx, height, cz);
@@ -599,7 +599,7 @@ export class ThreeView {
     this.scene.fog.color.copy(this.scene.background);
   }
 
-  render(dt, { player, combat, camYaw, moving, def }){
+  render(dt, { player, combat, camYaw, camPitch, moving, def }){
     if(combat.attackAt && this.weaponMesh){
       const k = Math.max(0, 1 - (performance.now() - combat.attackAt) / 240);
       this.weaponMesh.rotation.z = -0.3 - k * 1.5;
@@ -608,7 +608,7 @@ export class ThreeView {
     const t = performance.now()/1000;
     this.animateEnvironment(t);
     this.setCharacter(def);
-    this.updateCamera(dt, player, camYaw, moving);
+    this.updateCamera(dt, player, camYaw, moving, camPitch);
     this.syncEnemies(combat);
     this.spawnEffects(combat);
     this.updateEffects(dt);

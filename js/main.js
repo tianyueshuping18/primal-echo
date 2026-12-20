@@ -26,6 +26,8 @@ let W = 0, H = 0, DPR = Math.min(2, window.devicePixelRatio || 1);
 let world, combat;
 const cam = { x: 0, y: 0 };
 let camYaw = 0;                 // 相机方位角：拖动旋转，移动时自动回正
+let camZoom = 1;                // 2D 缩放
+let camPitch = 0.42;            // 3D 俯仰
 const ROT_SPEED = 5.2;          // 回正速度（弧度/秒）
 const player = { x: 0, y: 0, r: 13, face: 0, speed: 196, stamina: 100, dashT: 0, dashX: 0, dashY: 0, atkCd: 0, moving: false, anim: 0 };
 const keys = new Set();
@@ -716,7 +718,7 @@ function render(t){
     const dt = Math.min(0.05, (t - (render.lastT || t)));
     render.lastT = t;
     try{
-      view3d.render(dt, { player, combat, camYaw, moving: player.moving, def: activeDef() });
+      view3d.render(dt, { player, combat, camYaw, camPitch, moving: player.moving, def: activeDef() });
       updateHint3D();
       drawVignette2D();
       return;
@@ -732,11 +734,12 @@ function render(t){
   }
   ctx.clearRect(0,0,W,H);
   const sh = combat.shake || 0;
-  const span = Math.hypot(W, H) + 160;
+  const span = Math.hypot(W, H) / camZoom + 200;
   ctx.save();
   ctx.translate(W/2, H/2);
   if(sh > 0.2) ctx.translate(rnd(sh, -sh), rnd(sh, -sh));
   ctx.rotate(-camYaw);
+  ctx.scale(camZoom, camZoom);
   world.draw(ctx, cam, span, t);
   for(const rp of ripples){
     const k = 1 - rp.life/rp.max;
