@@ -43,6 +43,7 @@ export function newState(seed=20261220){
                 3:{ kill:0, totem:0, chest:0, boss:0, talk:{} } },
     daily: { date:'', tasks:[] },
     ach: {},
+    reactionsSeen: {},
     side: {},
     trial: { best: 0, runs: 0 },
     settings: { quality: 'high', reduceMotion: false, fontSize: 'm', contrast: 'normal' },
@@ -84,6 +85,7 @@ export function load(){
   state.stats = Object.assign(base.stats, raw.stats || {});
   state.daily = Object.assign({ date:'', tasks:[] }, raw.daily || {});
   state.ach = Object.assign({}, raw.ach || {});
+  state.reactionsSeen = Object.assign({}, raw.reactionsSeen || {});
   state.side = Object.assign({}, raw.side || {});
   state.trial = Object.assign({ best: 0, runs: 0 }, raw.trial || {});
   state.settings = Object.assign({ quality: 'high', reduceMotion: false, fontSize: 'm', contrast: 'normal' }, raw.settings || {});

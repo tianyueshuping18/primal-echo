@@ -1,7 +1,7 @@
 // ── 战斗：敌人 / 元素反应 / 技能 / 特效 ───────────────────────────
 import { ENEMIES, ELEMENTS, REACTIONS, CHAR_BY_ID } from './data.js';
 import { clamp, dist, randInt, pick, chance, rnd, toast, fmt } from './util.js';
-import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus, talentMult, addAffinity, consBonus } from './state.js';
+import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus, talentMult, addAffinity, consBonus, save } from './state.js';
 import { sfx } from './audio.js';
 
 const ENEMY_RES = 0.1;
@@ -128,6 +128,12 @@ export class Combat {
           this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:0.36, max:0.36, color: rx.color });
         }
         this.pushNumber(e.x, e.y - e.r - 12, label, color, false, 0.85); sfx.reaction(label);
+        if(!state.reactionsSeen[label]){
+          state.reactionsSeen[label] = Date.now();
+          grant({ primogems: 20 });
+          toast(`首次触发「${label}」　💎20`, 2400);
+          save();
+        }
         state.stats.reactions = (state.stats.reactions || 0) + 1;
         this.ring(e.x, e.y, e.r + 26, color, 0.32);
         // 连锁反应：同一目标 2.5 秒内再次触发反应
