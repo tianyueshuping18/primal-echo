@@ -20,6 +20,7 @@ const THEME_LIGHT = {
   aether:  { sky:0x1a2438, fog:0x243450, dir:0xffe6b0, dirI:1.5, hemi:0xffe9c0, hemiI:1.2 },
 };
 
+function ELEMENTS_HEX(e){ return ELEM_HEX[e]; }
 const ELEM_HEX = {
   pyro:0xff7a4d, hydro:0x4dbcff, electro:0xc08bff, cryo:0x9fe8ff,
   anemo:0x66e0b0, geo:0xffcf5c, dendro:0x9be05a, none:0xd8e6f8,
@@ -437,6 +438,32 @@ export class ThreeView {
     }
   }
 
+  syncHazards(combat){
+    if(!this.hazardMeshes) this.hazardMeshes = new Map();
+    const live = new Set();
+    for(const h of combat.hazards || []){
+      if(!h._key) h._key = 'h' + Math.random().toString(36).slice(2, 8);
+      live.add(h._key);
+      let m = this.hazardMeshes.get(h._key);
+      if(!m){
+        const geo = new THREE.TorusGeometry(h.r / this.ts, 0.06, 5, 24);
+        m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+          color: new THREE.Color(ELEMENTS_HEX(h.elem) ?? 0xff8a8a), transparent: true, opacity: 0.7,
+        }));
+        m.rotation.x = Math.PI/2;
+        this.scene.add(m);
+        this.hazardMeshes.set(h._key, m);
+      }
+      m.position.set(h.x/this.ts - this.world.pxW/this.ts/2, 0.12, h.y/this.ts - this.world.pxH/this.ts/2);
+      const k = Math.max(0, h.t / h.max);
+      m.scale.setScalar(0.35 + (1-k)*0.65);
+      m.material.opacity = 0.35 + (1-k)*0.45;
+    }
+    for(const [k, m] of this.hazardMeshes){
+      if(!live.has(k)){ this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); this.hazardMeshes.delete(k); }
+    }
+  }
+
   syncEnemyBars(combat){
     if(!this.ehpLayer) return;
     const seen = new Set();
@@ -572,6 +599,7 @@ export class ThreeView {
     this.syncDamageNumbers(combat);
     this.syncEnemyBars(combat);
     this.syncNpcLabels();
+    this.syncHazards(combat);
     this.updateWeather3D(dt);
     this.renderer.render(this.scene, this.camera);
   }

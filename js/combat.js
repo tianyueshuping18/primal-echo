@@ -14,6 +14,7 @@ export class Combat {
     this.effects = [];
     this.numbers = [];
     this.fields = [];
+    this.hazards = [];
     this.energy = {};          // charId -> 能量
     this.cd = {};              // charId+"_skill" -> 剩余秒
     this.groupState = {};      // groupId -> { killedAt }
@@ -27,7 +28,7 @@ export class Combat {
   }
 
   reset(){
-    this.enemies.length = 0; this.projectiles.length = 0; this.effects.length = 0;
+    this.enemies.length = 0; this.projectiles.length = 0; this.hazards.length = 0; this.effects.length = 0;
     this.numbers.length = 0; this.fields.length = 0;
   }
 
@@ -423,6 +424,17 @@ export class Combat {
     }
     this.projectiles = this.projectiles.filter(p=>p.life>0);
 
+    // 危险区域
+    for(const h of this.hazards){
+      h.t -= dt;
+      if(h.t <= 0){
+        this.ring(h.x, h.y, h.r, ELEMENTS[h.elem]?.color || '#ff8a8a', 0.35);
+        if(Math.hypot(player.x - h.x, player.y - h.y) < h.r + (player.r||12)) this.hurtPlayer(h.dmg, h.elem);
+        h.dead = true;
+      }
+    }
+    this.hazards = this.hazards.filter(h=>!h.dead);
+
     // 领域
     for(const f of this.fields){
       f.life -= dt; f.timer -= dt;
@@ -487,6 +499,11 @@ export class Combat {
     }
   }
 
+  // 地面预警 → 延迟爆炸
+  hazard(x, y, r, delay, dmg, elem='none'){
+    this.hazards.push({ x, y, r, t: delay, max: delay, dmg, elem });
+  }
+
   bossPhase2(b){
     if(!b || b.dead || b.phase2) return;
     b.phase2 = true; b.speed *= 1.35; b.atk *= 1.15; b.stunT = 0.5;
@@ -498,6 +515,8 @@ export class Combat {
     this.spawnEnemy('hound', b.x + 80, b.y + 60, b.group);
     this.spawnEnemy('hound', b.x - 80, b.y + 60, b.group);
   }
+
+  bossStyle(elem){ return elem || 'none'; }
 
   bossAI(b, dt, player, d, ang){
     if(!b.phase2 && b.hp < b.maxHp * 0.5) this.bossPhase2(b);
@@ -515,21 +534,58 @@ export class Combat {
       b.y += Math.sin(ang)*b.speed*dt;
     }
     if(b.patternT <= 0){
-      b.pattern = (b.pattern+1) % 3;
-      b.patternT = [2.2, 2.6, 3.0][b.pattern];
-      if(b.pattern === 0){ // 冲锋
-        b.charging = 0.7; b.chargeAng = ang;
-        this.ring(b.x, b.y, 70, '#b28bff', 0.5);
-      } else if(b.pattern === 1){ // 雷环
-        this.ring(b.x, b.y, 190, '#c9a6ff', 0.9);
-        setTimeout(()=>{
-          if(!b.dead && dist(b, player) < 190) this.hurtPlayer(b.atk*0.9, 'electro');
-        }, 700);
-      } else { // 召唤弩手
-        this.spawnEnemy('archer', b.x + rnd(70,-70), b.y + rnd(70,-70), b.group);
-        this.spawnEnemy('shaman', b.x + rnd(90,-90), b.y + rnd(90,-90), b.group);
-        this.ring(b.x, b.y, 120, '#8a6ad8', 0.7);
+      const style = this.bossStyle(b.elem);
+      b.pattern = (b.pattern + 1) % 4;
+      b.patternT = b.phase2 ? 1.6 : 2.4;
+      const px = player.x, py = player.y;
+      if(style === 'pyro'){
+        // 熔岩喷发：三处地面预警
+        for(let i=0;i<3;i++){
+          const a = Math.random()*Math.PI*2, r = 60 + Math.random()*90;
+          this.hazard(px + Math.cos(a)*r, py + Math.sin(a)*r, 52, 0.9, b.atk*0.8, 'pyro');
+        }
+        if(b.pattern % 2 === 0) this.spawnProjectile(b, player, 'pyro');
+      } else if(style === 'hydro'){
+        // 漩涡：持续拉近 + 水弹
+        b.vx = (px - b.x) * 0.6; b.vy = (py - b.y) * 0.6;
+        for(let i=0;i<5;i++){
+          const a = ang + (i-2)*0.32;
+          this.projectiles.push({ x:b.x, y:b.y, vx:Math.cos(a)*220, vy:Math.sin(a)*220, life:2.4, atk:b.atk*0.7, elem:'hydro', color:'#4dbcff' });
+        }
+        this.hazard(px, py, 40, 1.2, b.atk*0.6, 'hydro');
+      } else if(style === 'electro' || style === 'none'){
+        // 连锁雷击：围绕玩家落雷
+        for(let i=0;i<4;i++){
+          const a = i*Math.PI/2 + Math.random()*0.5;
+          this.hazard(px + Math.cos(a)*40, py + Math.sin(a)*40, 34, 0.55 + i*0.12, b.atk*0.55, 'electro');
+        }
+        if(b.pattern === 3){ this.spawnEnemy('archer', b.x + rnd(70,-70), b.y + rnd(70,-70), b.group); }
+      } else if(style === 'cryo'){
+        // 冰环 + 冰锥
+        this.ring(b.x, b.y, 170, '#9fe8ff', 0.9);
+        this.hazard(b.x, b.y, 170, 1.0, b.atk*0.75, 'cryo');
+        for(let i=0;i<3;i++){
+          const a = ang + (i-1)*0.4;
+          this.projectiles.push({ x:b.x, y:b.y, vx:Math.cos(a)*300, vy:Math.sin(a)*300, life:1.6, atk:b.atk*0.6, elem:'cryo', color:'#9fe8ff' });
+        }
+      } else if(style === 'geo'){
+        // 震地：大范围预警 + 击退
+        this.hazard(b.x, b.y, 200, 1.1, b.atk*0.9, 'geo');
+        this.hazard(px, py, 70, 0.7, b.atk*0.7, 'geo');
+      } else if(style === 'dendro'){
+        // 藤蔓：脚下生根 + 召唤
+        this.hazard(px, py, 60, 0.8, b.atk*0.5, 'dendro');
+        if(b.pattern % 2 === 1) this.spawnEnemy('slime_dendro', b.x + rnd(60,-60), b.y + rnd(60,-60), b.group);
+      } else if(style === 'anemo'){
+        // 旋风：拉拽 + 突进
+        const pull = 0.35;
+        player.x += (b.x - player.x) * pull * 0.2;
+        player.y += (b.y - player.y) * pull * 0.2;
+        this.charging = 0;
+        b.charging = 0.45; b.chargeAng = ang;
+        this.ring(b.x, b.y, 120, '#66e0b0', 0.5);
       }
+      if(b.phase2 && Math.random() < 0.35) this.hazard(px, py, 46, 0.8, b.atk*0.5, b.elem);
     }
   }
 
@@ -566,7 +622,7 @@ export class Combat {
   partyWipe(){
     state.stats.deaths++;
     for(const cid of Object.keys(state.chars)) setHp(cid, 0.6);
-    this.enemies.length = 0; this.projectiles.length = 0;
+    this.enemies.length = 0; this.projectiles.length = 0; this.hazards.length = 0;
     this.playerRef.x = this.spawnPoint?.x ?? this.playerRef.x;
     this.playerRef.y = this.spawnPoint?.y ?? this.playerRef.y;
     toast('队伍击溃，已回到营地复苏', 2600);
@@ -579,6 +635,19 @@ export class Combat {
     const vw = span, vh = span;
     const sx = (e)=> e.x - cam.x;
     const sy = (e)=> e.y - cam.y;
+
+    // 危险区域预警
+    for(const h of this.hazards){
+      const k = 1 - Math.max(0, h.t) / h.max;
+      const col = ELEMENTS[h.elem]?.color || '#ff8a8a';
+      ctx.globalAlpha = 0.18 + k*0.22;
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(sx(h), sy(h), h.r, 0, 7); ctx.fill();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = col; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(sx(h), sy(h), h.r * (0.25 + k*0.75), 0, 7); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
 
     // 领域
     for(const f of this.fields){
