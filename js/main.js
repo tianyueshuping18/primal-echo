@@ -40,7 +40,9 @@ const trial = { active:false, wave:0, gap:0, back:{ x:0, y:0 } };
 
 function resize(){
   W = window.innerWidth; H = window.innerHeight;
-  DPR = Math.min(2, window.devicePixelRatio || 1);
+  const q = (state.settings && state.settings.quality) || 'high';
+  const cap = q === 'low' ? 1 : q === 'mid' ? 1.5 : 2;
+  DPR = Math.min(cap, window.devicePixelRatio || 1);
   canvas.width = Math.floor(W*DPR); canvas.height = Math.floor(H*DPR);
   canvas.style.width = W+'px'; canvas.style.height = H+'px';
   if(view3d) view3d.resize();
@@ -610,6 +612,11 @@ function locName(){
 }
 
 // ── 渲染 ─────────────────────────────────────────
+const QUALITY = { high: 1, mid: 0.6, low: 0.32 };
+function weatherCount(cfg){
+  const q = (state.settings && state.settings.quality) || 'high';
+  return Math.max(6, Math.round(cfg.count * (QUALITY[q] ?? 1)));
+}
 function mkWeather(cfg){
   const p = { x: Math.random()*W, y: Math.random()*H, a: 0.35 + Math.random()*0.5, s: 0.4 + Math.random()*1.1, ph: Math.random()*6.28 };
   if(cfg.kind === 'rain'){ p.vx = 60; p.vy = cfg.speed; }
@@ -623,8 +630,9 @@ function mkWeather(cfg){
 function updateWeather(dt){
   if(!world) return;
   const cfg = world.weather();
-  while(weatherP.length < cfg.count) weatherP.push(mkWeather(cfg));
-  if(weatherP.length > cfg.count) weatherP.length = cfg.count;
+  const target = weatherCount(cfg);
+  while(weatherP.length < target) weatherP.push(mkWeather(cfg));
+  if(weatherP.length > target) weatherP.length = target;
   for(const p of weatherP){
     p.ph += dt*2;
     p.x += p.vx*dt; p.y += p.vy*dt;

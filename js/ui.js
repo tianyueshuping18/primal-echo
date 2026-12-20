@@ -456,6 +456,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnMode" style="padding:6px 12px;font-size:12px">切换 2D / 3D</button>
         <button class="btn ghost" id="btnTrial" style="padding:6px 12px;font-size:12px">深渊回廊</button>
         <button class="btn ghost" id="btnGuide" style="padding:6px 12px;font-size:12px">新手引导</button>
+        <button class="btn ghost" id="btnQuality" style="padding:6px 12px;font-size:12px">画质：高</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -478,6 +479,21 @@ function panelMenu(panel){
       const next = steps[(steps.findIndex(v=>Math.abs(v-cur)<0.001)+1) % steps.length] ?? 0.28;
       setVolume(next);
       vb.textContent = '音量：' + Math.round(next/0.28*100) + '%';
+      sfx.ui();
+    };
+  }
+  const qb = panel.querySelector('#btnQuality');
+  if(qb){
+    const label = { high:'高', mid:'中', low:'低' };
+    qb.textContent = '画质：' + (label[state.settings?.quality] || '高');
+    qb.onclick = ()=>{
+      const order = ['high','mid','low'];
+      const cur = state.settings?.quality || 'high';
+      state.settings = state.settings || {};
+      state.settings.quality = order[(order.indexOf(cur)+1) % order.length];
+      save();
+      qb.textContent = '画质：' + label[state.settings.quality];
+      toast('画质切换为 ' + label[state.settings.quality] + '，重开页面后完全生效', 2400);
       sfx.ui();
     };
   }
