@@ -437,7 +437,8 @@ function panelMap(panel){
 // 菜单
 function panelMenu(panel){
   const mins = Math.floor((state.stats.playtime || 0) / 60);
-  head(panel, '设置', `原初回响 · v5.5　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name} · 游玩 ${mins} 分钟`);
+  const ngTxt = state.ng ? `　·　${state.ng + 1} 周目` : '';
+  head(panel, '设置', `原初回响 · v6.6　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name}${ngTxt} · 游玩 ${mins} 分钟`);
   const box = el('div','grid');
   box.innerHTML = `
     <div class="card">

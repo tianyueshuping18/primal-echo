@@ -377,6 +377,7 @@ function showEnding(){
   const ngBtn = w.querySelector('#btnNgPlus');
   if(ngBtn) ngBtn.onclick = ()=>{
     state.ng = (state.ng || 0) + 1;
+    grant({ primogems: 2000, mora: 12000, books: 20 });
     for(const id of Object.keys(state.chains)) state.chains[id] = { index: 0, progress: {} };
     for(const id of Object.keys(state.worlds)) state.worlds[id] = { opened: [], totems: [], bossDead: false };
     state.counters = { 1:{kill:0,totem:0,chest:0,boss:0,talk:{}}, 2:{kill:0,totem:0,chest:0,boss:0,talk:{}}, 3:{kill:0,totem:0,chest:0,boss:0,talk:{} } };
@@ -385,7 +386,8 @@ function showEnding(){
     state.chapter = 1;
     save();
     w.remove();
-    location.reload();
+    toast('二周目开启：💎2000 🪙12000 📖20', 3200);
+    setTimeout(()=> location.reload(), 900);
   };
 }
 
