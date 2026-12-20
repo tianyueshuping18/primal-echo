@@ -71,6 +71,18 @@ export class Combat {
     return e;
   }
 
+  spawnProp(p){
+    const e = {
+      id: 'prop_'+p.id, type:'prop', prop:true, name: p.kind === 'ore' ? '矿脉' : '木箱',
+      x: (p.tx+0.5)*this.world.ts, y: (p.ty+0.5)*this.world.ts, r: 16,
+      hp: p.hp || 70, maxHp: p.hp || 70, atk: 0, speed: 0, color: p.kind === 'ore' ? '#5a6b82' : '#a8763e',
+      aura:null, auraT:0, atkCd:99, hitFlash:0, dead:false, wobble:0, dot:0, dotT:0, slow:0, res: 0.35,
+      kind: p.kind, poiId: p.id,
+    };
+    this.enemies.push(e);
+    return e;
+  }
+
   spawnBoss(at, cfg = null){
     const cx = (at.tx + 0.5) * this.world.ts, cy = (at.ty + 0.5) * this.world.ts;
     const b = this.spawnEnemy('boss', cx, cy);
@@ -172,6 +184,16 @@ export class Combat {
   killEnemy(e){
     if(e.dead) return;
     e.dead = true;
+    if(e.prop){
+      const mora = e.kind === 'ore' ? 120 : 60;
+      const books = e.kind === 'ore' ? 1 : 0;
+      grant({ mora, books });
+      if(e.poiId){ const poi = this.world.pois.find(p=>p.id===e.poiId); if(poi) poi.broken = true; }
+      this.pushNumber(e.x, e.y - 20, e.kind === 'ore' ? '+矿' : '+木', '#ffe9b8', false, 1);
+      for(let i=0;i<6;i++) this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:rnd(120,-120), vy:rnd(-30,-120), life:0.6, max:0.6, color: e.color });
+      sfx.hit('geo', false);
+      return;
+    }
     sfx.kill();
     this.slowmo = 0.22;
     const d = ENEMIES[e.type];
@@ -199,13 +221,14 @@ export class Combat {
 
   // ── 玩家动作 ─────────────────────────────────────
   targetNear(x, y, range){
-    let best=null, bd=range;
+    let best=null, bd=range, fallback=null, fbd=range;
     for(const e of this.enemies){
       if(e.dead) continue;
       const d = dist({x,y}, e) - e.r;
-      if(d < bd){ bd = d; best = e; }
+      if(d < bd && !e.prop){ bd = d; best = e; }
+      if(d < fbd && e.prop){ fbd = d; fallback = e; }
     }
-    return best;
+    return best || fallback;
   }
 
   normalAttack(player){
@@ -389,6 +412,7 @@ export class Combat {
     // 敌人 AI
     for(const e of this.enemies){
       if(e.dead) continue;
+      if(e.prop){ e.wobble += dt*2; e.hitFlash = Math.max(0, e.hitFlash-dt); continue; }
       e.auraT -= dt; if(e.auraT <= 0) e.aura = null;
       e.hitFlash = Math.max(0, e.hitFlash-dt);
       if(e.dotT > 0){ e.dotT -= dt; e.hp -= e.dot*dt; if(e.hp <= 0){ this.killEnemy(e); continue; } }
@@ -739,6 +763,15 @@ export class Combat {
         ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, r*0.36, r*0.6, 0, 0, 7); ctx.fill();
         ctx.fillStyle = '#120a24'; ctx.beginPath(); ctx.ellipse(0, 0, r*0.15, r*0.38, 0, 0, 7); ctx.fill();
         ctx.fillStyle = 'rgba(200,170,255,.9)'; ctx.beginPath(); ctx.arc(r*0.5, -r*0.45, 4, 0, 7); ctx.fill();
+      } else if(e.prop){
+        ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
+        ctx.fillRect(-9, -14, 18, 26);
+        ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(-9, -14, 18, 4);
+        if(e.kind === 'ore'){
+          ctx.fillStyle = '#9fd8ff'; ctx.fillRect(-5, -8, 4, 8); ctx.fillRect(2, -4, 3, 7);
+        } else {
+          ctx.fillStyle = '#d8b273'; ctx.fillRect(-9, -4, 18, 3);
+        }
       } else if(e.type.startsWith('slime')){
         ctx.fillStyle = col;
         ctx.beginPath(); ctx.ellipse(0, bump, e.r, e.r*0.86, 0, 0, 7); ctx.fill();
@@ -780,7 +813,7 @@ export class Combat {
         ctx.globalAlpha = 1;
       }
       // 血条
-      if(e.hp < e.maxHp || e.boss){
+      if((e.hp < e.maxHp && !e.prop) || e.boss){
         const w = e.boss ? 120 : Math.max(30, e.r*2.4);
         const bx = x - w/2, by = y - e.r - (e.boss? 44 : 20);
         ctx.fillStyle='rgba(4,10,18,.72)'; ctx.fillRect(bx-1, by-1, w+2, e.boss?7:5);

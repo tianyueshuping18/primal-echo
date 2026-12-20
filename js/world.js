@@ -202,6 +202,11 @@ export class World {
     P.push({ type:'waypoint', tx:midX, ty:bossY+7, name:'北境锚点', id:'wp1' });
     P.push({ type:'boss', tx:midX, ty:bossY, name:this.cfg.boss, id:'boss' });
     P.push({ type:'npc', npc:'mo', tx:midX+3, ty:bossY+2, name:'墨', id:'npc_mo' });
+    // 可破坏物（木箱 / 矿脉）
+    for(let n=0;n<12;n++){
+      const s2 = this.findSpot(midX, midY, 6, 26);
+      P.push({ type:'prop', tx:s2.x, ty:s2.y, kind: n % 3 === 0 ? 'ore' : 'crate', id:'prop'+n, hp: n % 3 === 0 ? 120 : 70 });
+    }
     // 敌人营地
     const kindsMob = MOB_POOL[this.theme] || MOB_POOL.meadow;
     kindsMob.forEach((group,n)=>{
@@ -315,6 +320,14 @@ export class World {
       ctx.fillStyle = lit ? '#fff3cd' : '#9aa9bd';
       ctx.beginPath(); ctx.moveTo(sx, sy-38); ctx.lineTo(sx+8, sy-26); ctx.lineTo(sx-8, sy-26); ctx.closePath(); ctx.fill();
       if(lit){ ctx.strokeStyle='rgba(255,230,170,.8)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(sx, sy-10, 20+Math.sin(t*3)*2, 0, 7); ctx.stroke(); }
+    } else if(p.type === 'prop'){
+      if(p.broken) return;
+      const isOre = p.kind === 'ore';
+      ctx.fillStyle = isOre ? '#4a5568' : '#7a5326';
+      ctx.fillRect(sx-9, sy-12, 18, 22);
+      ctx.fillStyle = isOre ? '#9fd8ff' : '#c89a52';
+      if(isOre){ ctx.fillRect(sx-5, sy-8, 4, 8); ctx.fillRect(sx+2, sy-4, 3, 7); }
+      else { ctx.fillRect(sx-9, sy-16, 18, 5); ctx.fillRect(sx-2, sy-4, 4, 10); }
     } else if(p.type === 'chest'){
       if(p.opened) return;
       glow('rgba(255,210,120,.8)', 42, .35 + Math.sin(t*3)*0.08);

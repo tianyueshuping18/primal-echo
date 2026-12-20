@@ -332,6 +332,7 @@ export const ACHIEVEMENTS = [
   { id:'lv60',        name:'炉火纯青', desc:'任意角色达到 60 级', test:()=> Object.values(state.chars).some(c=> c.owned && c.level >= 60) },
   { id:'rich',        name:'摩拉堆山', desc:'摩拉累计超过 20000', test:()=> state.mora >= 20000 },
   { id:'team4',       name:'满编', desc:'四名角色全部上阵', test:()=> state.party.filter(Boolean).length === 4 },
+  { id:'ending',      name:'风还在', desc:'走完第十章终章', test:()=> !!state.flags.ending },
 ];
 export function checkAchievements(){
   const got = [];

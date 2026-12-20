@@ -143,7 +143,10 @@ function boot(){
     get trial(){ return trial; },
     get chapter(){ return state.chapter },
   };
-  combat.onBossDead = ()=> view3d?.refreshPois?.();
+  combat.onBossDead = ()=>{
+    view3d?.refreshPois?.();
+    if(state.chapter === 10) setTimeout(()=>{ if(!state.flags.ending) showEnding(); }, 1400);
+  };
   combat.onPartyWipe = ()=>{ if(trial.active) endTrial(); };
   window.__game = game;
   initUI(game);
@@ -170,6 +173,9 @@ function buildWorld(chapter, keepPos){
     if(p.type === 'boss')  p.dead = ws.bossDead;
   }
   combat = new Combat(world);
+  for(const poi of world.pois){
+    if(poi.type === 'prop' && !poi.broken) combat.spawnProp(poi);
+  }
   const camp = world.pois.find(p=>p.type==='camp');
   const cx = (camp.tx+0.5)*world.ts, cy = (camp.ty+0.5)*world.ts + 60;
   combat.spawnPoint = { x: cx, y: cy };
@@ -223,6 +229,37 @@ function endTrial(){
   combat.reset();
   toast(`离开回廊 · 最高 ${state.trial.best} 波`, 2400);
   save(); updateHUD();
+}
+
+function showEnding(){
+  if(document.getElementById('endwrap')) return;
+  const w = document.createElement('div');
+  w.id = 'endwrap'; w.className = 'endwrap';
+  const total = Object.keys(state.chains).length;
+  w.innerHTML = `
+    <div>
+      <div class="etitle">风 还 在</div>
+      <div class="esub">P R I M A L &nbsp; E C H O &nbsp;·&nbsp; 全 剧 终</div>
+      <div class="elines">
+        十座碑，十颗钉子。<br>
+        你把它们一颗颗钉回去，风就没有停。<br>
+        回响者，这个名字以后会有别人来听。
+      </div>
+      <div class="ecard">
+        <span>章节</span><b>${total} / 10</b>
+        <span>击败敌人</span><b>${state.stats.kills}</b>
+        <span>开启宝箱</span><b>${state.stats.chests}</b>
+        <span>祈愿次数</span><b>${state.stats.wishes}</b>
+        <span>元素反应</span><b>${state.stats.reactions || 0}</b>
+        <span>深渊回廊</span><b>第 ${state.trial.best} 波</b>
+      </div>
+      <div class="enter" id="btnEndingClose">回到风里</div>
+    </div>`;
+  document.getElementById('app').appendChild(w);
+  sfx.levelup();
+  setTimeout(()=>sfx.wish(5), 700);
+  state.flags.ending = true; save();
+  w.querySelector('#btnEndingClose').onclick = ()=> w.remove();
 }
 
 function trialTick(dt){
