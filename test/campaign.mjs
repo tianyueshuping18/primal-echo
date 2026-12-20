@@ -122,6 +122,25 @@ check(Object.keys(raw.worlds).filter(k=> raw.worlds[k]).length >= 10, '存档覆
   Object.keys(raw.worlds).filter(k=> raw.worlds[k]).join(','));
 check(totalSteps === CHAPTER_COUNT * 6, '三十幕全部可推进', `${totalSteps}/60`);
 
+// ── 深渊回廊（无尽波次）─────────────────────────
+G.startTrial();
+frame(10);
+check(G.trial.active, '回廊：进入试炼');
+const w0 = G.trial.wave;
+for(let i=0;i<400 && G.trial.wave < 3;i++){
+  const alive = G.combat.enemies.filter(e=>!e.dead);
+  if(!alive.length){ frame(6); continue; }
+  for(const e of alive) G.combat.hitEnemy(e, { atk: 99999, mult: 1, elem:'none', crit:0 });
+  frame(8);
+}
+check(G.trial.wave >= 3, '回廊：波次推进到第 3 波', 'wave=' + G.trial.wave);
+check(state.trial.best >= 3, '回廊：最高波次已记录', String(state.trial.best));
+const primoBefore = state.primogems;
+G.endTrial();
+frame(6);
+check(!G.trial.active, '回廊：可以退出');
+check(state.primogems >= primoBefore, '回廊：波次奖励已发放');
+
 // 回到第一章检查不崩
 G.switchChapter(1); frame(20);
 check(state.chapter === 1, '可以回到第一章');

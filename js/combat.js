@@ -561,6 +561,7 @@ export class Combat {
     this.playerRef.x = this.spawnPoint?.x ?? this.playerRef.x;
     this.playerRef.y = this.spawnPoint?.y ?? this.playerRef.y;
     toast('队伍击溃，已回到营地复苏', 2600);
+    this.onPartyWipe?.();
   }
 
   // ── 渲染 ─────────────────────────────────────────

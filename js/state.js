@@ -35,6 +35,7 @@ export function newState(seed=20261220){
                 3:{ kill:0, totem:0, chest:0, boss:0, talk:{} } },
     daily: { date:'', tasks:[] },
     ach: {},
+    trial: { best: 0, runs: 0 },
     flags: { introSeen: false, created: false, bossHint: false },
   };
 }
@@ -62,6 +63,7 @@ export function load(){
   state.stats = Object.assign(base.stats, raw.stats || {});
   state.daily = Object.assign({ date:'', tasks:[] }, raw.daily || {});
   state.ach = Object.assign({}, raw.ach || {});
+  state.trial = Object.assign({ best: 0, runs: 0 }, raw.trial || {});
   state.counters = Object.assign({ 1:{}, 2:{}, 3:{} }, raw.counters || {});
   for(const ch of [1,2,3]){
     const c = Object.assign({ kill:0, totem:0, chest:0, boss:0, talk:{} }, state.counters[ch] || {});

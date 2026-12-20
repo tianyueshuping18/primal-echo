@@ -92,6 +92,12 @@ export function updateHUD(){
     if(enBar) enBar.style.width = Math.round(clamp((G?.combat?.energy?.[cid] || 0) / def.burst.cost, 0, 1)*100) + '%';
   });
 
+  // 试炼进行中优先进度条
+  if(G?.trial?.active){
+    const qb2 = $('#questBar');
+    qb2.innerHTML = `<div class="qt">深渊回廊</div><div>第 ${G.trial.wave} 波 · 最高 ${state.trial.best} 波</div>
+      <div class="mini" style="margin-top:2px">清空当前波次自动结算原石与摩拉</div>`;
+  } else {
   // 任务
   const q = curQuest();
   const qb = $('#questBar');
@@ -104,6 +110,7 @@ export function updateHUD(){
       ? '台地立回去了。第三颗钉子在墟海底下——待续。'
       : '序章结束。去地图面板点「前往苍岩台地」继续主线。';
     qb.innerHTML = `<div class="qt">委托全部完成</div><div>${doneTxt}</div>`;
+  }
   }
 
   // Boss 血条
@@ -150,7 +157,7 @@ export function openPanel(name, arg){
   root.innerHTML = ''; root.appendChild(wrap);
   const B = {
     party: panelParty, wish: panelWish, bag: panelBag, map: panelMap, menu: panelMenu, char: panelChar,
-    daily: panelDaily, ach: panelAch,
+    daily: panelDaily, ach: panelAch, trial: panelTrial,
   }[name];
   if(B) B(panel, arg);
   panel.querySelectorAll('[data-close]').forEach(b=> b.onclick = closePanel);
@@ -446,6 +453,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnDaily" style="padding:6px 12px;font-size:12px">每日委托</button>
         <button class="btn ghost" id="btnAch" style="padding:6px 12px;font-size:12px">成就</button>
         <button class="btn ghost" id="btnMode" style="padding:6px 12px;font-size:12px">切换 2D / 3D</button>
+        <button class="btn ghost" id="btnTrial" style="padding:6px 12px;font-size:12px">深渊回廊</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -471,6 +479,8 @@ function panelMenu(panel){
       sfx.ui();
     };
   }
+  const tb = panel.querySelector('#btnTrial');
+  if(tb) tb.onclick = ()=> openPanel('trial');
   const mb = panel.querySelector('#btnMode');
   if(mb){
     const is3d = localStorage.getItem('pe.mode') === '3d';
@@ -701,4 +711,31 @@ function panelAch(panel){
     grid.appendChild(card);
   }
   panel.appendChild(grid);
+}
+
+
+// ── 深渊回廊（无尽波次）─────────────────────────────
+function panelTrial(panel){
+  panel.innerHTML = '';
+  const on = !!G?.trial?.active;
+  head(panel, '深渊回廊', on ? `进行中 · 第 ${G.trial.wave} 波` : '进去就别想着退，退了奖励照拿');
+  const card = el('div','card');
+  card.innerHTML = `
+    <div class="stat"><span>最高波次</span><b>${state.trial.best}</b></div>
+    <div class="stat"><span>进入次数</span><b>${state.trial.runs}</b></div>
+    <div class="mini" style="margin-top:8px;line-height:1.8">
+      每波敌人更强，清空当波即结算原石与摩拉。<br>
+      队伍全灭会直接退出回廊，奖励保留。
+    </div>`;
+  panel.appendChild(card);
+  const row = el('div','row'); row.style.marginTop='12px'; row.style.gap='10px';
+  const b = el('button','btn', on ? '离开回廊' : '进入回廊');
+  b.onclick = ()=>{
+    if(on) G.endTrial?.(); else G.startTrial?.();
+    closePanel(); updateHUD();
+  };
+  const back = el('button','btn ghost','返回设置');
+  back.onclick = ()=> openPanel('menu');
+  row.append(b, back);
+  panel.appendChild(row);
 }

@@ -34,6 +34,7 @@ const weatherP = [];
 let lightning = 0;
 const ghosts = [];
 let lastLocName = '';
+const trial = { active:false, wave:0, gap:0, back:{ x:0, y:0 } };
 
 function resize(){
   W = window.innerWidth; H = window.innerHeight;
@@ -131,9 +132,12 @@ function boot(){
     onInteract: ()=> interact(),
     teleport: (wp)=>{ player.x = (wp.tx+0.5)*world.ts; player.y = (wp.ty+0.5)*world.ts + 24; healAll(); },
     switchChapter,
+    startTrial, endTrial,
+    get trial(){ return trial; },
     get chapter(){ return state.chapter },
   };
   combat.onBossDead = ()=> view3d?.refreshPois?.();
+  combat.onPartyWipe = ()=>{ if(trial.active) endTrial(); };
   window.__game = game;
   initUI(game);
   updateHUD();
@@ -188,6 +192,53 @@ function switchChapter(n){
   persist();
   updateHUD();
   toast('抵达 ' + (CHAPTER_MAP[n]?.name || ''), 2200);
+}
+
+function startTrial(){
+  if(trial.active) return;
+  const boss = world.pois.find(p=>p.type==='boss');
+  trial.back = { x: player.x, y: player.y };
+  trial.active = true; trial.wave = 0; trial.gap = 1.2;
+  if(boss){
+    player.x = (boss.tx+0.5)*world.ts;
+    player.y = (boss.ty+0.5)*world.ts + 220;
+  }
+  state.trial.runs++;
+  combat.reset();
+  toast('深渊回廊：坚持到最后的波次', 2600);
+  updateHUD();
+}
+
+function endTrial(){
+  if(!trial.active) return;
+  trial.active = false;
+  player.x = trial.back.x; player.y = trial.back.y;
+  combat.reset();
+  toast(`离开回廊 · 最高 ${state.trial.best} 波`, 2400);
+  save(); updateHUD();
+}
+
+function trialTick(dt){
+  if(!trial.active) return;
+  const alive = combat.enemies.some(e=>!e.dead);
+  if(alive){ trial.gap = 1.6; return; }
+  trial.gap -= dt;
+  if(trial.gap > 0) return;
+  trial.wave++;
+  if(trial.wave > state.trial.best){ state.trial.best = trial.wave; }
+  const pool = ['wanderer','archer','slime_pyro','slime_hydro','hound','golem','shaman'];
+  const n = 2 + Math.min(6, Math.floor(trial.wave/2));
+  const r = 150 + trial.wave*6;
+  for(let i=0;i<n;i++){
+    const a = (i/n)*Math.PI*2 + Math.random();
+    const type = pool[(trial.wave + i) % pool.length];
+    const e = combat.spawnEnemy(type, player.x + Math.cos(a)*r, player.y + Math.sin(a)*r);
+    if(e){ const mul = 1 + trial.wave*0.12; e.maxHp = Math.round(e.maxHp*mul); e.hp = e.maxHp; e.atk = Math.round(e.atk*(1 + trial.wave*0.06)); }
+  }
+  grant({ primogems: 30 + trial.wave*10, mora: 200 + trial.wave*80, books: trial.wave % 3 === 0 ? 1 : 0 });
+  toast(`第 ${trial.wave} 波`, 1400);
+  trial.gap = 2.2;
+  updateHUD();
 }
 
 function persist(){
@@ -453,6 +504,7 @@ function update(dt, t){
   cam.y = world.pxH <= span ? world.pxH/2 : clamp(cam.y, span/2, world.pxH - span/2);
 
   updateWeather(dt);
+  trialTick(dt);
   combat.update(dt, player);
   // 体力耗尽
   if(hpOf(activeId()) <= 0 && partyIds().every(id=>hpOf(id) <= 0)) combat.partyWipe();
@@ -594,9 +646,10 @@ function drawWeather(){
       }
       case 'ember':
       case 'spark': {
-        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 6*p.s);
-        g.addColorStop(0, cfg.color); g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 6*p.s, 0, 7); ctx.fill();
+        ctx.globalAlpha = p.a * tw * 0.28;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 6*p.s, 0, 7); ctx.fill();
+        ctx.globalAlpha = p.a * tw;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2*p.s, 0, 7); ctx.fill();
         break;
       }
       case 'bubble': {
@@ -655,6 +708,7 @@ function render(t){
   combat.draw(ctx, cam, span, t);
   ctx.restore();
   drawWeather();
+  drawQuestPointer();
   drawPrompt();
   drawVignette(t);
 }
@@ -806,6 +860,47 @@ function drawPlayer(t){
     ctx.fillStyle = 'rgba(4,10,18,.7)'; ctx.fillRect(x-w/2, y-40, w, 6);
     ctx.fillStyle = hp > .3 ? '#63e08d' : '#ff6b6b'; ctx.fillRect(x-w/2+1, y-39, (w-2)*hp, 4);
   }
+}
+
+function questTarget(){
+  const q = curQuest();
+  if(!q) return null;
+  const t = q.goal.type;
+  if(t === 'talk'){
+    const npcId = q.npc || Object.keys((CHAPTERS[state.chapter]||CHAPTERS[1]).npcs)[0];
+    const poi = world.pois.find(p=>p.type==='npc' && p.npc===npcId);
+    return poi ? { x:(poi.tx+0.5)*world.ts, y:(poi.ty+0.5)*world.ts, label: poi.name || 'NPC' } : null;
+  }
+  if(t === 'boss'){ const p = world.pois.find(x=>x.type==='boss'); return p ? { x:(p.tx+0.5)*world.ts, y:(p.ty+0.5)*world.ts, label:'首领' } : null; }
+  if(t === 'totem'){ const near = world.pois.filter(p=>p.type==='totem' && !p.lit)[0]; return near ? { x:(near.tx+0.5)*world.ts, y:(near.ty+0.5)*world.ts, label:'方碑' } : null; }
+  if(t === 'chest'){ const near = world.pois.filter(p=>p.type==='chest' && !p.opened)[0]; return near ? { x:(near.tx+0.5)*world.ts, y:(near.ty+0.5)*world.ts, label:'宝箱' } : null; }
+  return null;
+}
+
+function drawQuestPointer(){
+  const tg = questTarget();
+  if(!tg || trial.active) return;
+  const dx = tg.x - cam.x, dy = tg.y - cam.y;
+  const ca = Math.cos(-camYaw), sa = Math.sin(-camYaw);
+  const sx = W/2 + dx*ca - dy*sa, sy = H/2 + dx*sa + dy*ca;
+  const margin = 54;
+  const onScreen = sx > margin && sx < W-margin && sy > margin && sy < H-margin;
+  if(onScreen) return;
+  const ang = Math.atan2(sy - H/2, sx - W/2);
+  const rx = Math.min(W/2 - margin, Math.abs(Math.cos(ang)) * (W/2 - margin) / Math.max(0.001, Math.abs(Math.cos(ang))));
+  const px = W/2 + Math.cos(ang) * (Math.min(W,H)/2 - margin);
+  const py = H/2 + Math.sin(ang) * (Math.min(W,H)/2 - margin);
+  ctx.save();
+  ctx.translate(clamp(px, margin, W-margin), clamp(py, margin, H-margin));
+  ctx.rotate(ang);
+  ctx.globalAlpha = 0.75 + Math.sin(performance.now()/300)*0.15;
+  ctx.fillStyle = '#ffe08a';
+  ctx.beginPath(); ctx.moveTo(13,0); ctx.lineTo(-7,-8); ctx.lineTo(-7,8); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = 0.85; ctx.fillStyle = '#ffe9bd'; ctx.font = '600 10px system-ui'; ctx.textAlign='center';
+  ctx.fillText(tg.label, clamp(px, margin+30, W-margin-30), clamp(py, margin, H-margin) + 22);
+  ctx.restore();
 }
 
 function drawPrompt(){
