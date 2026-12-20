@@ -527,6 +527,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnFont" style="padding:6px 12px;font-size:12px">字号：中</button>
         <button class="btn ghost" id="btnContrast" style="padding:6px 12px;font-size:12px">高对比：关</button>
         <button class="btn ghost" id="btn3dInfo" style="padding:6px 12px;font-size:12px">3D 状态：—</button>
+        <button class="btn ghost" id="btnDiag" style="padding:6px 12px;font-size:12px">复制诊断信息</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -552,6 +553,26 @@ function panelMenu(panel){
       sfx.ui();
     };
   }
+  const diag = panel.querySelector('#btnDiag');
+  if(diag) diag.onclick = async ()=>{
+    let info3d = null;
+    try{ info3d = G?.get3dInfo?.() || null; }catch(e){}
+    const payload = {
+      版本: 'v9.1',
+      时间: new Date().toISOString(),
+      章节: state.chapter, 周目: state.ng + 1, 称号: titleOf(),
+      进度: Object.fromEntries(Object.entries(state.chains || {}).map(([k,v])=>[k, v.index])),
+      角色: Object.fromEntries(Object.entries(state.chars).filter(([,c])=>c.owned).map(([k,c])=>[k, `Lv${c.level} A${c.asc} C${c.cons} R${refineOf(c.weapon)||0}`])),
+      资源: { 原石: state.primogems, 摩拉: state.mora, 晶核: state.materials?.crystal || 0 },
+      设置: state.settings,
+      '3D': info3d,
+      屏幕: { w: innerWidth, h: innerHeight, dpr: devicePixelRatio },
+      成就: Object.keys(state.ach || {}).length,
+    };
+    const txt = JSON.stringify(payload, null, 1);
+    try{ await navigator.clipboard.writeText(txt); toast('诊断信息已复制，可直接贴给我', 2600); }
+    catch(e){ console.log(txt); toast('复制失败，已输出到控制台', 2600); }
+  };
   const d3 = panel.querySelector('#btn3dInfo');
   if(d3 && G?.get3dInfo){
     const info = G.get3dInfo();
