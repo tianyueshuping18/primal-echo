@@ -749,6 +749,17 @@ function update(dt, t){
     if(Math.hypot(bx-player.x, by-player.y) > 900) bossSpawned = false;
   }
 
+  // 章末「幕终」过场（每章一次）
+  const qList = (CHAPTERS[state.chapter] || CHAPTERS[1]).quests;
+  const chainIdxNow = (state.chains[state.chapter] || { index: 0 }).index;
+  if(chainIdxNow >= qList.length){
+    state.flags.actEnd = state.flags.actEnd || {};
+    if(!state.flags.actEnd[state.chapter]){
+      state.flags.actEnd[state.chapter] = true; save();
+      cinematic('幕 终', (CHAPTERS[state.chapter] || CHAPTERS[1]).name);
+    }
+  }
+
   // 地名横幅
   const ln = locName();
   if(ln !== lastLocName){ lastLocName = ln; showLocBanner(ln); }
