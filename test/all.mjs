@@ -7,6 +7,7 @@ const suites = [
   ['campaign', '战役（十章 60 幕）'],
   ['bosses', '首领机制'],
   ['balance', '真实战斗难度'],
+  ['ux', '移动端 UX'],
   ['static', '静态资源/隐私'],
   ['perf', '渲染开销'],
   ['visual', '真浏览器画面'],
@@ -32,5 +33,5 @@ for(const [file, name] of suites){
 const failed = results.filter(r=>!r.ok);
 console.log('\n──────── 回归汇总 ────────');
 for(const r of results) console.log(`${r.ok ? '✓' : '✗'} ${r.name}`);
-console.log(failed.length ? `\n✗ ${failed.length} 套失败` : '\n全部 9 套通过 ✅');
+console.log(failed.length ? `\n✗ ${failed.length} 套失败` : '\n全部 10 套通过 ✅');
 if(failed.length) process.exit(1);

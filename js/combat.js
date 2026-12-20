@@ -1,6 +1,6 @@
 // ── 战斗：敌人 / 元素反应 / 技能 / 特效 ───────────────────────────
 import { ENEMIES, ELEMENTS, REACTIONS, CHAR_BY_ID } from './data.js';
-import { clamp, dist, randInt, pick, chance, rnd, toast, fmt } from './util.js';
+import { clamp, dist, randInt, pick, chance, rnd, toast, fmt, haptic } from './util.js';
 import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus, talentMult, addAffinity, consBonus, save } from './state.js';
 import { sfx } from './audio.js';
 
@@ -421,6 +421,7 @@ export class Combat {
     });
     this.invuln = 0.9;
     sfx.burst(def.elem);
+    haptic(36);
     this.shake = Math.max(this.shake, 7);
     this.hitstop = 0.09;
     this.ring(player.x, player.y, (b.radius||110)+30, ELEMENTS[def.elem].color, 0.9);
@@ -800,6 +801,7 @@ export class Combat {
         this.pushNumber(this.playerRef?.x ?? 0, (this.playerRef?.y ?? 0) - 50, '护盾破碎', '#ffd166', false, 1);
         this.shake = Math.max(this.shake, 4);
         sfx.hit('geo', false);
+        haptic(20);
       }
     }
     const frac = dmg / st.hp;
@@ -807,6 +809,7 @@ export class Combat {
     setHp(id, Math.max(0, cur - frac));
     this.hitFlash = 0.35;
     sfx.hurt();
+    haptic(24);
     this.shake = Math.max(this.shake, 6);
     this.pushNumber((this.playerRef?.x??0), (this.playerRef?.y??0)-30, '-'+Math.round(dmg), '#ff8a8a', false, 1.05);
     if(hpOf(id) <= 0){

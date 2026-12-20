@@ -72,7 +72,8 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .pc .key{font-size:9px;color:#7d92b0;width:10px;text-align:center}
 
 .actions{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));
-  display:grid;grid-template-columns:repeat(3,auto);gap:8px;justify-items:end;pointer-events:auto}
+  display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:auto}
+.arow{display:flex;gap:8px;align-items:center;justify-content:flex-end}
 .act{width:54px;height:54px;border-radius:50%;border:1px solid rgba(232,200,135,.4);color:#fff;
   background:radial-gradient(circle at 35% 30%,rgba(60,90,130,.9),rgba(10,20,36,.92));font-size:15px;
   display:grid;place-items:center;position:relative;box-shadow:0 6px 18px rgba(0,0,0,.45);cursor:pointer;transition:.12s}
@@ -82,9 +83,10 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .act.small{width:44px;height:44px;font-size:12px;color:#cfdcf0}
 .act.big{width:86px;height:86px;font-size:20px;font-weight:700;border-color:rgba(255,225,160,.7);
   background:radial-gradient(circle at 35% 30%,rgba(120,150,200,.95),rgba(16,28,46,.95));box-shadow:0 8px 22px rgba(0,0,0,.55)}
-.actions{grid-template-columns:repeat(3,auto);align-items:end;justify-items:end}
-.moremenu{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(190px + env(safe-area-inset-bottom));
-  display:flex;flex-direction:column;gap:8px;pointer-events:auto;z-index:12}
+
+.moremenu{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(116px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:row;gap:8px;pointer-events:auto;z-index:12;
+  padding:6px;border-radius:14px;background:rgba(8,14,26,.72);border:1px solid rgba(140,180,235,.25)}
 .moremenu.hidden{display:none}
 .act .cdv{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(3,8,16,.82) calc(var(--p,0)*1turn),transparent 0);display:none}
 .act.cooling .cdv{display:block}
@@ -203,7 +205,7 @@ body.touch .stick{display:grid}
   .pc{width:92px}
   .act{width:46px;height:46px;font-size:13px}
   .act.skill,.act.burst{width:54px;height:54px}
-  .act.small{width:36px;height:36px;font-size:10px}
+  .act.small{width:44px;height:44px;font-size:11px}
   .actions{gap:6px}
   .stick{width:96px;height:96px;bottom:calc(14px + env(safe-area-inset-bottom))}
   .stick .knob{width:40px;height:40px}
@@ -252,7 +254,8 @@ body.portrait .rotate{display:grid}
   width:min(420px,62vw);text-align:center;pointer-events:none}
 .bossbar.hit .btrack{animation:bosshit .18s linear}
 @keyframes bosshit{0%,100%{transform:translateX(0)}35%{transform:translateX(-3px)}70%{transform:translateX(3px)}}
-.bossbar .bn{font-size:12px;letter-spacing:.22em;color:#e6d4ff;text-shadow:0 2px 8px rgba(0,0,0,.8);margin-bottom:4px}
+.bossbar .bn{display:inline-block;font-size:12px;letter-spacing:.22em;color:#f2e9ff;margin-bottom:4px;
+  background:rgba(6,10,20,.72);padding:2px 12px;border-radius:999px;border:1px solid rgba(180,150,255,.35)}
 .bossbar .btrack{position:relative;height:9px;border-radius:5px;background:rgba(6,10,20,.8);border:1px solid rgba(180,150,255,.35);overflow:hidden}
 .bossbar .btrack i{display:block;height:100%;background:linear-gradient(90deg,#7b5cff,#c9a6ff);transition:width .18s}
 .bossbar .bphase{position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.45)}
@@ -359,7 +362,7 @@ body.lowhp:after{content:'';position:absolute;inset:0;pointer-events:none;z-inde
   .actions{gap:5px}
   .act{width:40px;height:40px;font-size:11px}
   .act.skill,.act.burst{width:48px;height:48px}
-  .act.small{width:32px;height:32px;font-size:9px}
+  .act.small{width:36px;height:36px;font-size:11px}
   .pc{width:82px;padding:2px 5px 2px 2px}
   .pc .ava{width:24px;height:24px;font-size:11px}
   .pc .nm{font-size:10px}
@@ -372,6 +375,9 @@ body.lowhp:after{content:'';position:absolute;inset:0;pointer-events:none;z-inde
 @media (max-height:340px){
   .act.small[data-act="bag"], .act.small[data-act="party"]{display:none}
 }
+/* 触控热区兜底：任何小按钮视觉 38–44，但点击区不小于 44 */
+.act.small{min-width:44px;min-height:44px}
+.moremenu .act.small{width:44px;height:44px}
 
 /* 竖屏继续游玩时的排版收敛 */
 @media (orientation: portrait){
@@ -436,7 +442,7 @@ body.hc .hp,body.hc .en,body.hc .bar{box-shadow:0 0 0 1px rgba(255,255,255,.45)}
 body.hc .mini,body.hc .sub,body.hc .stat span{color:#cfe0f6}
 body.hc .act{border-width:2px}
 
-.tutbar{position:absolute;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);z-index:19;
+.tutbar{position:absolute;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:19;
   display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;pointer-events:none;
   background:rgba(8,16,28,.86);border:1px solid rgba(232,200,135,.45);color:#ffe9bd;font-size:12px;
   box-shadow:0 8px 22px rgba(0,0,0,.45)}
@@ -468,13 +474,19 @@ body.hc .act{border-width:2px}
       </div>
     </div>
     <div class="actions" id="actions">
-      <button class="act small" data-act="more">⋯</button>
-      <button class="act small" data-act="interact">F</button>
-      <button class="act small" data-act="heavy">重</button>
-      <button class="act small" data-act="dodge">闪</button>
-      <button class="act skill" data-act="skill" id="btnSkill">E</button>
-      <button class="act burst" data-act="burst" id="btnBurst">Q</button>
-      <button class="act big" data-act="attack">攻</button>
+      <div class="arow">
+        <button class="act small" data-act="more">⋯</button>
+        <button class="act small" data-act="interact">F</button>
+        <button class="act small" data-act="heavy">重</button>
+      </div>
+      <div class="arow">
+        <button class="act small" data-act="dodge">闪</button>
+        <button class="act skill" data-act="skill" id="btnSkill">E</button>
+        <button class="act burst" data-act="burst" id="btnBurst">Q</button>
+      </div>
+      <div class="arow">
+        <button class="act big" data-act="attack">攻</button>
+      </div>
     </div>
     <div class="moremenu hidden" id="moreMenu">
       <button class="act small" data-act="party">队</button>

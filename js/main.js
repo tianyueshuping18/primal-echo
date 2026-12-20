@@ -8,7 +8,7 @@ import { state, load, save, newState, setActive, activeId, activeDef, statsOf, g
          hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync,
          resonance, resonanceBonus, addWeapon } from './state.js';
 import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults, showDialogue, dialogueOpen } from './ui.js';
-import { clamp, dist, lerp, toast, rnd, fmt, isTouch, $ } from './util.js';
+import { clamp, dist, lerp, toast, rnd, fmt, isTouch, $, haptic } from './util.js';
 
 // 老浏览器 roundRect 兜底
 if(typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect){
@@ -29,7 +29,7 @@ let camYaw = 0;                 // 相机方位角：拖动旋转，移动时自
 let camZoom = 1;                // 2D 缩放
 let camPitch = 0.42;            // 3D 俯仰
 const ROT_SPEED = 5.2;          // 回正速度（弧度/秒）
-const player = { x: 0, y: 0, r: 13, face: 0, speed: 196, stamina: 100, dashT: 0, dashX: 0, dashY: 0, atkCd: 0, moving: false, anim: 0 };
+const player = { x: 0, y: 0, r: 13, face: 0, speed: 214, stamina: 100, dashT: 0, dashX: 0, dashY: 0, atkCd: 0, moving: false, anim: 0 };
 const keys = new Set();
 let started = false, bossSpawned = false, lastSave = 0, hudT = 0, miniT = 0, promptPoi = null;
 const particles = [];
@@ -195,6 +195,7 @@ function boot(){
   combat.onPhase2 = (b)=> cinematic('第 二 阶 段', (b?.name || '首领') + ' · 形态变化');
   game.state = state;            // 方便控制台调试 / 自动化验收
   game.getCam = ()=> ({ yaw: camYaw, pitch: camPitch, zoom: camZoom });
+  game.getPrompt = ()=> promptPoi ? { type: promptPoi.type, npc: promptPoi.npc || null, id: promptPoi.id || null } : null;
   game.get3dInfo = ()=> ({
     wanted: wantedMode(), active: mode3d, healthy: view3d ? view3d.isHealthy() : null,
     hasWebGL: (()=>{ try{ const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }catch(e){ return false; } })(),
@@ -664,6 +665,7 @@ function doDodge(){
   if(player.stamina < 16) return;
   player.stamina -= 16;
   player.dashT = 0.17;
+  haptic(10);
   player.dashX = Math.cos(player.face)*470;
   player.dashY = Math.sin(player.face)*470;
   combat.invuln = Math.max(combat.invuln, 0.28);
@@ -682,6 +684,21 @@ function doBurst(){ if(combat.useBurst(player)){ markTut('burst'); updateHUD(); 
 
 // ── 互动 ─────────────────────────────────────────
 function nearestPoi(){
+  // 任务指定的 NPC 优先（出生点常和传送锚点重叠，按 F 应该先说话）
+  const q0 = curQuest();
+  if(q0 && q0.goal.type === 'talk'){
+    const want = q0.npc;
+    const target = world.pois.find(p=>p.type==='npc' && p.npc === want);
+    if(target){
+      const d0 = Math.hypot((target.tx+0.5)*world.ts - player.x, (target.ty+0.5)*world.ts - player.y);
+      if(d0 < 220) return target;
+    }
+  }
+  const npcs = world.pois.filter(p=>p.type==='npc' && !(p.npc === 'mo' && !state.world.bossDead));
+  for(const npc of npcs){
+    const d = Math.hypot((npc.tx+0.5)*world.ts - player.x, (npc.ty+0.5)*world.ts - player.y);
+    if(d < 120) return npc;
+  }
   let best = null, bd = 78;
   for(const p of world.pois){
     const px = (p.tx+0.5)*world.ts, py = (p.ty+0.5)*world.ts;

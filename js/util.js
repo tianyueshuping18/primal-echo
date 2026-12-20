@@ -36,6 +36,13 @@ export const store = {
   del(k){ try{ localStorage.removeItem(k); }catch(e){} },
 };
 
+export function haptic(ms = 12){
+  try{
+    if(!isTouch) return;
+    if(navigator && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+  }catch(e){}
+}
+
 export const isTouch = (typeof matchMedia !== 'undefined' ? matchMedia('(pointer:coarse)').matches : false)
   || (typeof window !== 'undefined' && 'ontouchstart' in window);
 export function fmtTime(s){ const m=Math.floor(s/60), ss=Math.floor(s%60); return m+':'+String(ss).padStart(2,'0'); }
