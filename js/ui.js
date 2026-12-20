@@ -483,6 +483,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnMotion" style="padding:6px 12px;font-size:12px">动态效果：开</button>
         <button class="btn ghost" id="btnSfxVol" style="padding:6px 12px;font-size:12px">音效 100%</button>
         <button class="btn ghost" id="btnAmbVol" style="padding:6px 12px;font-size:12px">环境音 100%</button>
+        <button class="btn ghost" id="btnCache" style="padding:6px 12px;font-size:12px">离线缓存：—</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -506,6 +507,28 @@ function panelMenu(panel){
       setVolume(next);
       vb.textContent = '音量：' + Math.round(next/0.28*100) + '%';
       sfx.ui();
+    };
+  }
+  const cb2 = panel.querySelector('#btnCache');
+  if(cb2){
+    const paint = (txt)=>{ cb2.textContent = txt; };
+    if(navigator.storage && navigator.storage.estimate){
+      navigator.storage.estimate().then(est=>{
+        const mb = ((est.usage || 0) / 1048576).toFixed(1);
+        paint('离线缓存：' + mb + ' MB');
+      }).catch(()=> paint('离线缓存：—'));
+    } else paint('离线缓存：—');
+    cb2.onclick = async ()=>{
+      try{
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k=> caches.delete(k)));
+        if(navigator.serviceWorker && navigator.serviceWorker.getRegistrations){
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r=> r.unregister()));
+        }
+        toast('离线缓存已清除，正在重新载入', 2000);
+        setTimeout(()=> location.reload(), 800);
+      }catch(e){ toast('清除失败：' + e.message, 2400); }
     };
   }
   const sv = panel.querySelector('#btnSfxVol');
