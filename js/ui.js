@@ -1,6 +1,6 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
 import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE } from './data.js';
-import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain,
+import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
          talentOf, talentCost, canTalent, doTalent, talentMult, TALENT_CAP,
@@ -317,7 +317,7 @@ export function showResults(results, done){
         : (r.rarity>=4 ? '⚔' : '⚔')}</div>
       <div class="n" style="color:${r.rarity===5?'#ffe0a3':r.rarity===4?'#e2d3ff':'#e6eefb'}">${r.name}</div>
       <div class="t">${'★'.repeat(r.rarity)}</div>
-      <div class="t">${r.isNew ? 'NEW!' : r.kind==='char' ? '命座 +1' : '精炼素材 +'+r.refund+'💎'}</div>`;
+      <div class="t">${r.isNew ? 'NEW!' : r.kind==='char' ? '命座 +1' : (r.refined ? '精炼 R'+r.refine : '精炼已满 +'+r.refund+'💎')}</div>`;
     inner.appendChild(c);
   });
   const btn = el('button','btn','确定');
@@ -346,8 +346,8 @@ function panelBag(panel){
   const w = el('div','card');
   const ownedW = (state.weapons||[]).map(id=> WEAPONS.find(x=>x.id===id)).filter(Boolean);
   w.innerHTML = `<div class="nm">武器库（${ownedW.length}）</div>
-    ${ownedW.length ? ownedW.map(wp=>`<div class="stat"><span>${wp.name} <span class="stars">${'★'.repeat(wp.rarity)}</span></span>
-      <b>${Math.round(wp.atk*100)}%</b></div>`).join('') : '<div class="mini">还没有武器，去祈愿或打秘境</div>'}
+    ${ownedW.length ? ownedW.map(wp=>`<div class="stat"><span>${wp.name} <span class="stars">${'★'.repeat(wp.rarity)}</span> <span class="tag">R${refineOf(wp.id)}/${REFINE_CAP}</span></span>
+      <b>${Math.round(wp.atk*refineOf(wp.id)*100)}%</b></div>`).join('') : '<div class="mini">还没有武器，去祈愿或打秘境</div>'}
     <div class="mini" style="margin-top:6px">重复武器自动转化为原石回馈。</div>`;
   box.appendChild(w);
   panel.appendChild(box);

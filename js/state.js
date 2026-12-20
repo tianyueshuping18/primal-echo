@@ -39,6 +39,7 @@ export function newState(seed=20261220){
     trial: { best: 0, runs: 0 },
     settings: { quality: 'high' },
     weapons: ['w1','w2'],
+    weaponRef: { w1:1, w2:1 },
     flags: { introSeen: false, created: false, bossHint: false, tut: {} },
   };
 }
@@ -70,6 +71,8 @@ export function load(){
   state.trial = Object.assign({ best: 0, runs: 0 }, raw.trial || {});
   state.settings = Object.assign({ quality: 'high' }, raw.settings || {});
   state.weapons = Array.isArray(raw.weapons) ? raw.weapons.slice() : ['w1','w2'];
+  state.weaponRef = Object.assign({}, raw.weaponRef || {});
+  for(const id of state.weapons) if(!state.weaponRef[id]) state.weaponRef[id] = 1;
   state.counters = Object.assign({ 1:{}, 2:{}, 3:{} }, raw.counters || {});
   for(const ch of [1,2,3]){
     const c = Object.assign({ kill:0, totem:0, chest:0, boss:0, talk:{} }, state.counters[ch] || {});
@@ -128,6 +131,15 @@ export function resonanceBonus(){
 
 // ── 数值成长 ───────────────────────────────────────────
 export function hasWeapon(wid){ return (state.weapons || []).includes(wid); }
+export const REFINE_CAP = 5;
+export function refineOf(wid){ return Math.min(REFINE_CAP, state.weaponRef?.[wid] || 1); }
+export function refineMult(wid){ return 1 + 0.04 * (refineOf(wid) - 1); }
+export function addRefine(wid){
+  state.weaponRef = state.weaponRef || {};
+  if(!state.weapons?.includes(wid)) return false;
+  if(refineOf(wid) >= REFINE_CAP) return false;
+  state.weaponRef[wid] = refineOf(wid) + 1; save(); return true;
+}
 export function addWeapon(wid){
   if(!wid) return false;
   state.weapons = state.weapons || [];
@@ -150,7 +162,7 @@ export function statsOf(id){
   const atk = Math.round(def.baseATK * (1 + 0.058*(lv-1)) * ascMult * (1 + rb.atk) * (1 + affinityBonus(id)));
   const dfn = Math.round(def.baseDEF * (1 + 0.050*(lv-1)) * ascMult);
   const w = weaponOf(id);
-  const wAtk = Math.round(atk * (w ? w.atk : 0));
+  const wAtk = Math.round(atk * (w ? w.atk * refineMult(w.id) : 0));
   return { hp, atk: atk + wAtk, def: dfn, wAtk, base: atk };
 }
 export const levelCap = id => ASCEND_CAP[state.chars[id].asc] ?? 90;

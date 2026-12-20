@@ -89,6 +89,13 @@ st.doTalent(tid, 'skill'); st.doTalent(tid, 'skill');
 assert(st.talentOf(tid, 'skill') > t0, '天赋：战技专精可升级 (' + t0 + '→' + st.talentOf(tid,'skill') + ')');
 assert(st.talentMult(tid, 'skill') > 1, '天赋：专精提升倍率 (' + st.talentMult(tid,'skill').toFixed(2) + '×)');
 
+// 武器精炼
+const w0 = state.weapons[0];
+const r0 = st.refineOf(w0);
+st.addRefine(w0); st.addRefine(w0);
+assert(st.refineOf(w0) > r0, '武器精炼可提升 (' + r0 + '→' + st.refineOf(w0) + ')');
+assert(st.refineMult(w0) > 1, '精炼提高武器攻击占比 (' + st.refineMult(w0).toFixed(2) + '×)');
+
 // 好感度
 const aid = st.activeId();
 const aff0 = st.affinityOf(aid);
