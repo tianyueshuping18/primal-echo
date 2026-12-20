@@ -117,7 +117,7 @@ for(let ch=1; ch<=CHAPTER_COUNT; ch++){
 // 全章节完成后的状态
 check(chainIdx() === 6, '第十章任务链走完');
 S.save();
-const raw = JSON.parse(localStorage.getItem('primal-echo.save.v3'));
+const raw = JSON.parse(localStorage.getItem(S.SAVE_KEY || 'primal-echo.save.v4'));
 check(Object.keys(raw.worlds).filter(k=> raw.worlds[k]).length >= 10, '存档覆盖十章世界状态',
   Object.keys(raw.worlds).filter(k=> raw.worlds[k]).join(','));
 check(totalSteps === CHAPTER_COUNT * 6, '三十幕全部可推进', `${totalSteps}/60`);
@@ -149,6 +149,22 @@ for(let i=0;i<60;i++){
 }
 frame(10);
 check(state.world.chamberCleared === true, '秘境：清空后记录通关');
+
+// ── 首领回忆 ────────────────────────────────────
+G.switchChapter(1); frame(6);
+const deadBefore = state.world.bossDead;
+const primoR = state.primogems;
+G.startRecall(5);
+frame(6);
+const rb = G.combat.enemies.find(e=>e.boss);
+check(!!rb, '回忆：首领出现（越级回忆第 5 章）');
+if(rb){
+  G.combat.hitEnemy(rb, { atk: rb.maxHp*3, mult: 1, elem:'none', crit:0 });
+  frame(6);
+}
+check(state.primogems >= primoR + 80, '回忆：胜利发放 💎80', `+${state.primogems - primoR}`);
+check(state.world.bossDead === deadBefore, '回忆：不改变主线首领状态');
+G.combat.reset(); frame(2);
 
 // ── 支线目标 ────────────────────────────────────
 const { SIDE_GOALS, claimSide } = S;

@@ -3,7 +3,8 @@ import { CHARS, CHAR_BY_ID, WEAPONS, ASCEND_CAP } from './data.js';
 import { CHAPTERS } from './chapters.js';
 import { store, clamp, toast, fmt } from './util.js';
 
-export const SAVE_KEY = 'primal-echo.save.v3';
+export const SAVE_KEY = 'primal-echo.save.v4';
+export const LEGACY_KEYS = ['primal-echo.save.v3'];
 
 export function newCharState(id, owned=false){
   return { owned, level:1, asc:1, weapon:null, cons:0, hp:1, talent:{ skill:1, burst:1 }, affinity:0 };
@@ -48,8 +49,15 @@ export function newState(seed=20261220){
 export let state = newState();
 
 export function load(){
-  const raw = store.get(SAVE_KEY, null);
-  if(!raw || raw.v !== 3) return false;
+  let raw = store.get(SAVE_KEY, null);
+  let migrated = false;
+  if(!raw){
+    for(const k of LEGACY_KEYS){
+      const old = store.get(k, null);
+      if(old && old.chars){ raw = old; migrated = true; break; }
+    }
+  }
+  if(!raw || !raw.chars) return false;
   // 补齐可能缺失的字段
   const base = newState(raw.seed ?? 20261220);
   state = Object.assign(base, raw);
@@ -84,10 +92,12 @@ export function load(){
   if(!Array.isArray(state.party) || state.party.length !== 4) state.party = ['lin','ji',null,null];
   state.party = state.party.map(id => (id && state.chars[id]?.owned) ? id : null);
   if(!state.party[0]) state.party[0] = 'lin';
+  state.v = 4;
+  if(migrated){ save(); }
   return true;
 }
 export function save(){ store.set(SAVE_KEY, state); }
-export function wipe(){ store.del(SAVE_KEY); state = newState(); }
+export function wipe(){ store.del(SAVE_KEY); for(const k of LEGACY_KEYS) store.del(k); state = newState(); }
 
 // ── 队伍 ───────────────────────────────────────────────
 export const partyIds = () => state.party.filter(Boolean);

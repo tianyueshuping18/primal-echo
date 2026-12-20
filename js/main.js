@@ -140,13 +140,13 @@ function boot(){
     onInteract: ()=> interact(),
     teleport: (wp)=>{ player.x = (wp.tx+0.5)*world.ts; player.y = (wp.ty+0.5)*world.ts + 24; healAll(); },
     switchChapter,
-    startTrial, endTrial,
+    startTrial, endTrial, startRecall,
     get trial(){ return trial; },
     get chapter(){ return state.chapter },
   };
   combat.onBossDead = ()=>{
     view3d?.refreshPois?.();
-    if(state.chapter === 10) setTimeout(()=>{ if(!state.flags.ending) showEnding(); }, 1400);
+    if(!combat.recallMode && state.chapter === 10) setTimeout(()=>{ if(!state.flags.ending) showEnding(); }, 1400);
   };
   combat.onPartyWipe = ()=>{ if(trial.active) endTrial(); };
   window.__game = game;
@@ -223,6 +223,18 @@ function startTrial(){
   combat.reset();
   toast('深渊回廊：坚持到最后的波次', 2600);
   updateHUD();
+}
+
+function startRecall(ch){
+  if(trial.active || chamber.active) { toast('先结束当前挑战', 1600); return; }
+  if(combat.enemies.some(e=>e.boss && !e.dead)){ toast('首领还在场上', 1600); return; }
+  const cfg = CHAPTERS[ch];
+  const at = world.pois.find(p=>p.type==='boss');
+  if(!at) return;
+  player.x = (at.tx+0.5)*world.ts;
+  player.y = (at.ty+0.5)*world.ts + 220;
+  const b = combat.spawnBoss(at, cfg.boss, ch);
+  if(b){ b.name = '回忆 · ' + cfg.boss.name; combat.recallMode = true; sfx.boss(); toast(`回忆战：${cfg.boss.name}`, 2400); }
 }
 
 function startChamber(){

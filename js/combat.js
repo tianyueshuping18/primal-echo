@@ -83,7 +83,7 @@ export class Combat {
     return e;
   }
 
-  spawnBoss(at, cfg = null){
+  spawnBoss(at, cfg = null, chapterOverride = null){
     const cx = (at.tx + 0.5) * this.world.ts, cy = (at.ty + 0.5) * this.world.ts;
     const b = this.spawnEnemy('boss', cx, cy);
     if(b){
@@ -92,7 +92,7 @@ export class Combat {
         if(cfg.name) b.name = cfg.name;
         if(cfg.elem) b.elem = cfg.elem;
         if(ELEMENTS[cfg.elem]) b.color = ELEMENTS[cfg.elem].color;
-        const ch = this.world.chapter || 1;
+        const ch = chapterOverride || this.world.chapter || 1;
         const hpMul = 1 + 0.38 * (ch - 1), atkMul = 1 + 0.26 * (ch - 1);
         b.maxHp = Math.round(b.maxHp * hpMul); b.hp = b.maxHp;
         b.atk = Math.round(b.atk * atkMul);
@@ -220,12 +220,19 @@ export class Combat {
     const pr = noteProgress('kill');
     if(pr?.done) toast(`任务完成：${pr.quest.title}　${awardText(pr.reward)}`, 3000);
     if(e.boss){
+      if(this.recallMode){
+        this.recallMode = false;
+        grant({ primogems: 80, mora: 600 });
+        this.pushNumber(e.x, e.y - 40, '+80💎', '#ffe9b8', true, 1.1);
+        this.onBossDead?.();
+      } else {
       state.world.bossDead = true;
       this.onBossDead?.();
       const bp = this.world.pois.find(p=>p.type==='boss'); if(bp) bp.dead = true;
       const r = noteProgress('boss');
       if(r?.done) toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3200);
       this.ring(e.x, e.y, 220, '#c9a6ff', 1.4);
+      }
     }
   }
 

@@ -250,7 +250,7 @@ check(chainIdx() >= 6, '第二章 s12 完成：空碑', 'index=' + chainIdx());
 
 // ── 7. 存档往返 ───────────────────────────────────
 S.save();
-const raw = localStorage.getItem('primal-echo.save.v3');
+const raw = localStorage.getItem(S.SAVE_KEY || 'primal-echo.save.v4');
 check(!!raw, '存档：写入成功', (raw?.length||0) + ' 字节');
 const snapshot = JSON.parse(raw);
 check(snapshot.chapter === 2 && snapshot.chains[2].index >= 6, '存档：章节与任务进度被持久化');

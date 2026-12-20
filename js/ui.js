@@ -161,7 +161,7 @@ export function openPanel(name, arg){
   root.innerHTML = ''; root.appendChild(wrap);
   const B = {
     party: panelParty, wish: panelWish, bag: panelBag, map: panelMap, menu: panelMenu, char: panelChar,
-    daily: panelDaily, ach: panelAch, trial: panelTrial, guide: panelGuide, side: panelSide,
+    daily: panelDaily, ach: panelAch, trial: panelTrial, guide: panelGuide, side: panelSide, recall: panelRecall,
   }[name];
   if(B) B(panel, arg);
   panel.querySelectorAll('[data-close]').forEach(b=> b.onclick = closePanel);
@@ -467,6 +467,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnGuide" style="padding:6px 12px;font-size:12px">新手引导</button>
         <button class="btn ghost" id="btnQuality" style="padding:6px 12px;font-size:12px">画质：高</button>
         <button class="btn ghost" id="btnSide" style="padding:6px 12px;font-size:12px">支线目标</button>
+        <button class="btn ghost" id="btnRecall" style="padding:6px 12px;font-size:12px">首领回忆</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -492,6 +493,8 @@ function panelMenu(panel){
       sfx.ui();
     };
   }
+  const rb = panel.querySelector('#btnRecall');
+  if(rb) rb.onclick = ()=> openPanel('recall');
   const sb = panel.querySelector('#btnSide');
   if(sb) sb.onclick = ()=> openPanel('side');
   const qb = panel.querySelector('#btnQuality');
@@ -839,6 +842,27 @@ function panelSide(panel){
       const r = claimSide(g);
       if(r){ sfx.chest(); toast('领取成功　' + awardText(r), 2200); openPanel('side'); updateHUD(); }
     };
+    card.appendChild(b);
+    grid.appendChild(card);
+  }
+  panel.appendChild(grid);
+}
+
+
+// ── 首领回忆（重打任意章节首领）────────────────────
+function panelRecall(panel){
+  panel.innerHTML = '';
+  head(panel, '首领回忆', '重打任意章节的首领，每次胜利 💎80 🪙600（不影响主线进度）');
+  const grid = el('div','grid'); grid.style.gap = '8px';
+  for(const c of Object.values(CHAPTERS)){
+    const unlocked = (state.chains[c.id]?.index || 0) > 0 || c.id === 1;
+    const card = el('div','card');
+    card.innerHTML = `<div class="row spread"><div class="nm">${c.boss.name}</div>
+      <span class="tag">${ELEMENTS[c.boss.elem]?.name || ''} · 第 ${c.id} 章</span></div>
+      <div class="mini" style="margin-top:4px">${c.name}${unlocked ? '' : ' · 尚未抵达'}</div>`;
+    const b = el('button','btn ghost', unlocked ? '挑战' : '未解锁');
+    b.style.marginTop = '8px'; b.disabled = !unlocked;
+    b.onclick = ()=>{ closePanel(); G.startRecall?.(c.id); };
     card.appendChild(b);
     grid.appendChild(card);
   }

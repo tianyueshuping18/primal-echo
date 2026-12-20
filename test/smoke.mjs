@@ -138,7 +138,7 @@ assert(totem.lit === true, '方碑可点亮');
 
 // 存档
 st.save();
-const raw = localStorage.getItem('primal-echo.save.v3');
+const raw = localStorage.getItem((st && st.SAVE_KEY) || 'primal-echo.save.v4');
 assert(!!raw && JSON.parse(raw).chars, '存档写入 localStorage');
 
 // Boss 生成（需要先推进到 Boss 任务）
