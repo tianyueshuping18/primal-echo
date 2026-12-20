@@ -344,9 +344,10 @@ function panelBag(panel){
     <div class="stat"><span>祈愿次数</span><b>${state.stats.wishes}</b></div>`;
   box.appendChild(res);
   const w = el('div','card');
-  w.innerHTML = `<div class="nm">武器库</div>
-    ${WEAPONS.map(wp=>`<div class="stat"><span>${wp.name} <span class="stars">${'★'.repeat(wp.rarity)}</span></span>
-      <b>${Math.round(wp.atk*100)}%</b></div>`).join('')}
+  const ownedW = (state.weapons||[]).map(id=> WEAPONS.find(x=>x.id===id)).filter(Boolean);
+  w.innerHTML = `<div class="nm">武器库（${ownedW.length}）</div>
+    ${ownedW.length ? ownedW.map(wp=>`<div class="stat"><span>${wp.name} <span class="stars">${'★'.repeat(wp.rarity)}</span></span>
+      <b>${Math.round(wp.atk*100)}%</b></div>`).join('') : '<div class="mini">还没有武器，去祈愿或打秘境</div>'}
     <div class="mini" style="margin-top:6px">重复武器自动转化为原石回馈。</div>`;
   box.appendChild(w);
   panel.appendChild(box);
@@ -358,7 +359,8 @@ function panelBag(panel){
     row.innerHTML = `<span class="mini">${c.name}</span>`;
     const sel = document.createElement('select');
     sel.style.cssText='background:#0d1a2c;color:#dbe7f8;border:1px solid rgba(140,180,235,.25);border-radius:8px;padding:4px 8px;font-size:11px';
-    sel.innerHTML = `<option value="">— 无 —</option>` + WEAPONS.map(wp=>`<option value="${wp.id}" ${state.chars[c.id].weapon===wp.id?'selected':''}>${wp.name} (${'★'.repeat(wp.rarity)})</option>`).join('');
+    const owned = (state.weapons || []).map(id => WEAPONS.find(w=>w.id===id)).filter(Boolean);
+    sel.innerHTML = `<option value="">— 无 —</option>` + owned.map(wp=>`<option value="${wp.id}" ${state.chars[c.id].weapon===wp.id?'selected':''}>${wp.name} (${'★'.repeat(wp.rarity)})</option>`).join('');
     sel.onchange = ()=>{ equipWeapon(c.id, sel.value || null); toast('已更换武器'); };
     row.appendChild(sel);
     eq.appendChild(row);

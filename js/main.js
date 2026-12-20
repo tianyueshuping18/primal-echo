@@ -1,12 +1,12 @@
 // ── 主循环：场景 / 输入 / 相机 / 互动 ─────────────────────────────
 import { World, T, CHAPTER_MAP } from './world.js';
 import { Combat } from './combat.js';
-import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE } from './data.js';
+import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE, WEAPONS } from './data.js';
 import { CHAPTERS } from './chapters.js';
 import { sfx, unlockAudio, setAmbient } from './audio.js';
 import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant,
          hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync,
-         resonance, resonanceBonus } from './state.js';
+         resonance, resonanceBonus, addWeapon } from './state.js';
 import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults, showDialogue, dialogueOpen } from './ui.js';
 import { clamp, dist, lerp, toast, rnd, fmt, isTouch, $ } from './util.js';
 
@@ -263,7 +263,10 @@ function chamberTick(){
   chamber.active = false; chamber.stage = 0;
   state.world.chamberCleared = true;
   grant({ primogems: 320, mora: 3000, books: 8 });
-  toast('秘境通关　💎320 🪙3000 📖8', 3400);
+  const pool = WEAPONS.filter(w=>w.rarity>=4);
+  const drop = pool[Math.floor(Math.random()*pool.length)];
+  const isNew = addWeapon(drop.id);
+  toast(`秘境通关　💎320 🪙3000 📖8　${isNew ? '获得武器：'+drop.name : '武器重复：'+drop.name}`, 3600);
   player.x = chamber.back.x; player.y = chamber.back.y;
   combat.reset();
   save(); updateHUD();

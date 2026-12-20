@@ -1,6 +1,6 @@
 // ── 祈愿 ─────────────────────────────────────────────────────────
 import { CHARS, CHAR_BY_ID, WEAPONS, BANNERS } from './data.js';
-import { state, save, setPartySlot, partyIds } from './state.js';
+import { state, save, setPartySlot, partyIds, addWeapon } from './state.js';
 import { pick, chance, rnd, toast } from './util.js';
 
 export const WISH_COST = 120;
@@ -83,10 +83,11 @@ function applyChar(def, rarity){
   return { kind:'char', id:def.id, name:def.name, title:def.title, rarity, isNew:false, cons:cs.cons, elem:def.elem };
 }
 function applyWeapon(def){
-  // 武器重复即视为精炼素材：转为原石回馈，避免背包膨胀
-  const refund = def.rarity === 4 ? 20 : 8;
+  // 首次获得进入武器库；重复则视为精炼素材转原石
+  const isNew = addWeapon(def.id);
+  const refund = isNew ? 0 : (def.rarity === 4 ? 20 : 8);
   state.primogems += refund;
-  return { kind:'weapon', id:def.id, name:def.name, rarity:def.rarity, refund };
+  return { kind:'weapon', id:def.id, name:def.name, rarity:def.rarity, refund, isNew };
 }
 export function equipWeapon(charId, weaponId){
   const cs = state.chars[charId];

@@ -38,6 +38,7 @@ export function newState(seed=20261220){
     side: {},
     trial: { best: 0, runs: 0 },
     settings: { quality: 'high' },
+    weapons: ['w1','w2'],
     flags: { introSeen: false, created: false, bossHint: false, tut: {} },
   };
 }
@@ -68,6 +69,7 @@ export function load(){
   state.side = Object.assign({}, raw.side || {});
   state.trial = Object.assign({ best: 0, runs: 0 }, raw.trial || {});
   state.settings = Object.assign({ quality: 'high' }, raw.settings || {});
+  state.weapons = Array.isArray(raw.weapons) ? raw.weapons.slice() : ['w1','w2'];
   state.counters = Object.assign({ 1:{}, 2:{}, 3:{} }, raw.counters || {});
   for(const ch of [1,2,3]){
     const c = Object.assign({ kill:0, totem:0, chest:0, boss:0, talk:{} }, state.counters[ch] || {});
@@ -125,6 +127,14 @@ export function resonanceBonus(){
 }
 
 // ── 数值成长 ───────────────────────────────────────────
+export function hasWeapon(wid){ return (state.weapons || []).includes(wid); }
+export function addWeapon(wid){
+  if(!wid) return false;
+  state.weapons = state.weapons || [];
+  if(state.weapons.includes(wid)) return false;
+  state.weapons.push(wid); save(); return true;
+}
+
 export function weaponOf(id){
   const c = state.chars[id];
   return c?.weapon ? WEAPONS.find(w=>w.id===c.weapon) : null;
