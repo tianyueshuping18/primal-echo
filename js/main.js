@@ -4,7 +4,7 @@ import { Combat } from './combat.js';
 import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE, WEAPONS } from './data.js';
 import { CHAPTERS } from './chapters.js';
 import { sfx, unlockAudio, setAmbient } from './audio.js';
-import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant, titleOf,
+import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant, titleOf, SAVE_KEY, LEGACY_KEYS,
          hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync,
          resonance, resonanceBonus, addWeapon } from './state.js';
 import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults, showDialogue, dialogueOpen } from './ui.js';
@@ -1444,8 +1444,15 @@ document.getElementById('btnEnter').onclick = ()=>{
 };
 document.getElementById('btnReset').onclick = ()=>{
   if(confirm('清除全部进度并重新开始？')){
-    state.flags.introSeen = false;
-    localStorage.removeItem('primal-echo.save.v3');
+    // 清掉所有版本的存档键（v3 旧键 + v4 当前键）
+    try{
+      const keys = [];
+      for(let i=0;i<localStorage.length;i++){
+        const k = localStorage.key(i);
+        if(k && k.startsWith('primal-echo.save')) keys.push(k);
+      }
+      for(const k of [SAVE_KEY, ...LEGACY_KEYS, ...keys]) { try{ localStorage.removeItem(k); }catch(e){} }
+    }catch(e){}
     location.reload();
   }
 };
