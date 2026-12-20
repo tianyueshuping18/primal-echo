@@ -1,5 +1,6 @@
 // ── 存档 / 进度 ───────────────────────────────────────────────────
-import { CHARS, CHAR_BY_ID, WEAPONS, ASCEND_CAP, QUESTS } from './data.js';
+import { CHARS, CHAR_BY_ID, WEAPONS, ASCEND_CAP } from './data.js';
+import { STORY_QUESTS } from './story.js';
 import { store, clamp, toast, fmt } from './util.js';
 
 export const SAVE_KEY = 'primal-echo.save.v3';
@@ -125,7 +126,7 @@ export function awardText({primogems=0, mora=0, books=0}){
 }
 
 // ── 任务 ───────────────────────────────────────────────
-export const curQuest = () => QUESTS[state.quest.index] || null;
+export const curQuest = () => STORY_QUESTS[state.quest.index] || null;
 export function questProgress(){
   const q = curQuest(); if(!q) return { cur:0, need:0 };
   const cur = state.quest.progress[q.id] || 0;

@@ -4,6 +4,8 @@ import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLeve
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
+import { NPCS, ACT_NAMES } from './story.js';
+import { sfx } from './audio.js';
 import { el, $, fmt, clamp, toast, isTouch } from './util.js';
 
 let G = null;
@@ -76,7 +78,7 @@ export function updateHUD(){
   const qb = $('#questBar');
   if(q){
     const { cur, need } = questProgress();
-    qb.innerHTML = `<div class="qt">当前委托</div><div>${q.title} · ${q.text}</div>
+    qb.innerHTML = `<div class="qt">${q.act || '当前委托'}</div><div>${q.title} · ${q.text}</div>
       <div class="mini" style="margin-top:2px">进度 ${cur}/${need}　奖励 ${awardText(q.reward)}</div>`;
   } else {
     qb.innerHTML = `<div class="qt">委托全部完成</div><div>风起之野暂时安宁。祈愿与探索仍可继续。</div>`;
@@ -150,6 +152,10 @@ function panelParty(panel){
       <div class="chips">
         <span class="tag">${c.skill.name}</span><span class="tag">${c.burst.name}</span>
         <span class="tag">${inParty>=0 ? '队伍 '+(inParty+1)+'号位' : '待命'}</span>
+      </div>
+      <div class="mini" style="margin-top:6px;line-height:1.6">
+        <b style="color:var(--ec)">E</b> ${c.skill.desc}<br>
+        <b style="color:var(--ec)">Q</b> ${c.burst.desc}
       </div>`;
     const btns = el('div','row','');
     btns.style.marginTop = '8px'; btns.style.gap='6px';
@@ -231,7 +237,15 @@ function doWish(bannerId, n, panel){
 }
 
 export function showResults(results, done){
+  const maxR = Math.max(...results.map(r=>r.rarity));
+  sfx.wish(maxR);
   const wrap = el('div','result');
+  if(maxR >= 5){
+    const burst = el('div','wishburst');
+    setTimeout(()=>burst.remove(), 1200);
+    document.getElementById('app').appendChild(burst);
+    wrap.style.animationDelay = '0.35s';
+  }
   const inner = el('div','result-inner');
   results.sort((a,b)=> b.rarity - a.rarity).forEach((r, i)=>{
     const c = el('div', 'rcard s'+r.rarity);
@@ -351,4 +365,66 @@ function panelMenu(panel){
 
 export function refreshIfOpen(){
   if(currentPanel) openPanel(currentPanel);
+}
+
+
+// ── 对话（打字机）─────────────────────────────────
+let dlgState = null;
+export function dialogueOpen(){ return !!dlgState; }
+export function showDialogue(lines, onDone){
+  closePanel();
+  currentPanel = 'dialogue';
+  const root = $('#overlayRoot');
+  root.innerHTML = '';
+  const wrap = el('div','dlgwrap');
+  const box = el('div','dlgbox');
+  box.innerHTML = `
+    <div class="dlgname"><span class="dot"></span><b id="dlgWho"></b><span class="dlgtitle" id="dlgTitle"></span></div>
+    <div class="dlgtext" id="dlgText"></div>
+    <div class="dlghint">点击继续 ▸</div>`;
+  wrap.appendChild(box);
+  root.appendChild(wrap);
+  let i = 0, typing = false, timer = null, full = '';
+  const whoEl = box.querySelector('#dlgWho');
+  const titleEl = box.querySelector('#dlgTitle');
+  const textEl = box.querySelector('#dlgText');
+  dlgState = { wrap };
+
+  const render = ()=>{
+    const line = lines[i];
+    const npc = NPCS[line.who] || { name: line.who, title:'', color:'#e8c887' };
+    whoEl.textContent = npc.name;
+    titleEl.textContent = npc.title || '';
+    box.style.setProperty('--nc', npc.color || '#e8c887');
+    full = line.text;
+    textEl.textContent = '';
+    typing = true;
+    let n = 0;
+    clearInterval(timer);
+    timer = setInterval(()=>{
+      n += 2;
+      textEl.textContent = full.slice(0, n);
+      if(n >= full.length){ clearInterval(timer); typing = false; }
+    }, 22);
+  };
+  const next = ()=>{
+    if(typing){ clearInterval(timer); textEl.textContent = full; typing = false; return; }
+    i++;
+    if(i >= lines.length){ finish(); return; }
+    render();
+    sfx.ui();
+  };
+  const finish = ()=>{
+    clearInterval(timer);
+    dlgState = null; currentPanel = null;
+    root.innerHTML = '';
+    onDone?.();
+  };
+  wrap.onclick = next;
+  const keyHandler = (e)=>{
+    if(!dlgState) { window.removeEventListener('keydown', keyHandler); return; }
+    if(e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyJ'){ e.preventDefault(); next(); }
+  };
+  window.addEventListener('keydown', keyHandler);
+  render();
 }

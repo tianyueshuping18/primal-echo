@@ -118,10 +118,13 @@ export class World {
       const s = this.findSpot(midX, midY, 8, 30);
       P.push({ type:'chest', tx:s.x, ty:s.y, kind:k, name:CHEST_TABLE[k].name, id:'c'+n });
     });
+    // NPC
+    P.push({ type:'npc', npc:'lan', tx:midX+2, ty:midY-1, name:'岚', id:'npc_lan' });
     // 北境传送点 + Boss
     const bossY = Math.max(4, Math.round(midY - 26));
     P.push({ type:'waypoint', tx:midX, ty:bossY+7, name:'北境锚点', id:'wp1' });
     P.push({ type:'boss', tx:midX, ty:bossY, name:'深渊之眼', id:'boss' });
+    P.push({ type:'npc', npc:'mo', tx:midX+3, ty:bossY+2, name:'墨', id:'npc_mo' });
     // 敌人营地
     const kindsMob = [
       ['slime_pyro','slime_pyro','wanderer'],
@@ -233,6 +236,23 @@ export class World {
       ctx.fillStyle='#7a5326'; ctx.fillRect(sx-14, sy-8, 28, 16);
       ctx.fillStyle='#c89a52'; ctx.fillRect(sx-14, sy-12, 28, 6);
       ctx.fillStyle='#ffe1a0'; ctx.fillRect(sx-3, sy-4, 6, 8);
+    } else if(p.type === 'npc'){
+      const npcCol = p.npc === 'mo' ? '#a98bff' : '#66e0b0';
+      glow(p.npc === 'mo' ? 'rgba(169,139,255,.5)' : 'rgba(102,224,176,.45)', 40, .35);
+      ctx.fillStyle = 'rgba(0,0,0,.3)';
+      ctx.beginPath(); ctx.ellipse(sx, sy+12, 12, 4, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#22303f';
+      ctx.beginPath(); ctx.roundRect(sx-6, sy-4, 12, 17, 4); ctx.fill();
+      ctx.fillStyle = npcCol;
+      ctx.beginPath(); ctx.moveTo(sx-7, sy+2); ctx.lineTo(sx, sy+14); ctx.lineTo(sx+7, sy+2); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f3e2c8';
+      ctx.beginPath(); ctx.arc(sx, sy-11, 6, 0, 7); ctx.fill();
+      ctx.fillStyle = npcCol;
+      ctx.beginPath(); ctx.arc(sx, sy-12.5, 6, Math.PI, 0); ctx.fill();
+      if(p.marker){
+        ctx.fillStyle = '#ffe08a'; ctx.font = '700 13px system-ui'; ctx.textAlign='center';
+        ctx.fillText('!', sx, sy-26 - Math.sin(t*3)*1.5); ctx.textAlign='left';
+      }
     } else if(p.type === 'boss'){
       const dead = p.dead;
       const r = 30 + Math.sin(t*2)*3;
@@ -261,6 +281,7 @@ export class World {
       if(p.type==='totem') c = p.lit ? '#ffe6a8' : '#93a6bd';
       if(p.type==='boss') c = p.dead ? '#5a5a72' : '#b28bff';
       if(p.type==='camp') c = '#ffb765';
+      if(p.type==='npc') c = p.npc === 'mo' ? '#a98bff' : '#8fe8c8';
       ctx.fillStyle = c; ctx.beginPath(); ctx.arc((p.tx+0.5)*s, (p.ty+0.5)*s, 3, 0, 7); ctx.fill();
     }
     ctx.fillStyle = '#fff'; ctx.strokeStyle='#0a1220'; ctx.lineWidth=2;

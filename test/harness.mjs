@@ -36,7 +36,7 @@ class El {
   append(...cs){ cs.forEach(c=>this.children.push(c)); }
   removeChild(c){ this.children = this.children.filter(x=>x!==c); }
   remove(){}
-  querySelector(){ return null; }
+  querySelector(sel){ this._q ||= new Map(); if(!this._q.has(sel)) this._q.set(sel, new El('div', sel)); return this._q.get(sel); }
   querySelectorAll(){ return []; }
   addEventListener(t,f){ (this._listeners[t] ||= []).push(f); }
   removeEventListener(){}

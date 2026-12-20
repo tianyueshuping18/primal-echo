@@ -36,6 +36,18 @@ export const CHARS = [
   { id:'ying', name:'萤', title:'流萤', rarity:4, elem:'pyro',   weapon:'弓', baseHP:920, baseATK:82, baseDEF:44,
     skill:{ name:'流火箭', cd:5, mult:2.2, radius:250, type:'shot', gain:14, desc:'射出流火之箭，远距离命中。' },
     burst:{ name:'萤火燎原', cost:56, mult:3.0, radius:116, type:'aoe', desc:'萤火成焰，灼烧大片区域。' } },
+  { id:'chi',  name:'赤羽', title:'灼羽', rarity:5, elem:'pyro',   weapon:'长柄', baseHP:1140, baseATK:95, baseDEF:50,
+    skill:{ name:'焚羽突', cd:6, mult:2.2, radius:88, type:'dash', gain:16, desc:'化羽突进，路径点燃。' },
+    burst:{ name:'涅槃之翼', cost:62, mult:4.0, radius:126, type:'multi', hits:5, desc:'五段火羽坠击，末段爆炸。' } },
+  { id:'mu',   name:'沐雨', title:'听雨', rarity:4, elem:'hydro',  weapon:'单手剑', baseHP:1080, baseATK:70, baseDEF:58,
+    skill:{ name:'润物', cd:7.5, mult:1.2, radius:100, type:'heal', heal:0.28, gain:17, desc:'细雨润物，治疗全队。' },
+    burst:{ name:'听雨落', cost:60, mult:2.0, radius:122, type:'heal', heal:0.46, desc:'雨幕落下，持续治疗并附加潮湿。' } },
+  { id:'jing', name:'惊雷', title:'霆鸣', rarity:4, elem:'electro',weapon:'弓', baseHP:900, baseATK:86, baseDEF:42,
+    skill:{ name:'霆矢', cd:5, mult:2.3, radius:300, type:'shot', gain:15, desc:'雷矢贯穿，命中后连锁跳跃。' },
+    burst:{ name:'惊蛰', cost:56, mult:3.2, radius:120, type:'aoe', desc:'雷云压境，范围落雷。' } },
+  { id:'tai',  name:'苔生', title:'萌生', rarity:4, elem:'dendro', weapon:'长柄', baseHP:1040, baseATK:72, baseDEF:55,
+    skill:{ name:'苔缠', cd:6, mult:1.6, radius:108, type:'aoe', gain:16, desc:'苔蔓缠足，减速敌人。' },
+    burst:{ name:'生生不息', cost:58, mult:1.6, radius:128, type:'field', dur:6, tick:1.0, desc:'草木疯长，持续伤害并治疗。' } },
 ];
 export const CHAR_BY_ID = Object.fromEntries(CHARS.map(c=>[c.id,c]));
 
@@ -57,6 +69,8 @@ export const ENEMIES = {
   wanderer:    { name:'荒原游荡者', elem:'none',   hp:240, atk:24, r:18, speed:74, melee:true,  exp:32, mora:34, color:'#c8a37a' },
   archer:      { name:'逆风弩手',   elem:'none',   hp:170, atk:19, r:16, speed:46, ranged:true,  exp:28, mora:30, color:'#b48ce0' },
   shaman:      { name:'深渊祭司',   elem:'electro',hp:300, atk:22, r:19, speed:44, ranged:true,  exp:46, mora:52, color:'#8a6ad8' },
+  hound:       { name:'深渊猎犬', elem:'none', hp:200, atk:22, r:16, speed:118, melee:true,  exp:30, mora:28, color:'#7a5cff' },
+  golem:       { name:'岩盔傀儡', elem:'geo',  hp:520, atk:30, r:24, speed:38, melee:true,  exp:64, mora:80, color:'#c8a56a' },
   boss:        { name:'深渊之眼 · 阿比斯', elem:'electro', hp:4200, atk:38, r:44, speed:44, melee:true, boss:true, exp:520, mora:800, color:'#7b5cff' },
 };
 
@@ -88,12 +102,12 @@ export const WEAPON_NAMES = ['单手剑','双手剑','长柄','弓','法器'];
 export const BANNERS = {
   limited: {
     id:'limited', name:'限定祈愿 · 熔星降世', end:'永久开放',
-    five:['lin'], four:['yan','ji','you','zhi','ying'],
+    five:['lin','chi'], four:['yan','ji','you','zhi','ying','mu','jing','tai'],
     desc:'本期限定五星「凛」概率 UP。90 抽必得五星，最多 2 连不出五星即进入软保底。',
   },
   standard: {
     id:'standard', name:'常驻祈愿 · 万有一握', end:'永久开放',
-    five:['lan','sun'], four:['yan','ji','you','zhi','ying'],
+    five:['lan','sun','chi'], four:['yan','ji','you','zhi','ying','mu','jing','tai'],
     desc:'常驻池：五星角色「澜」「隼」。每 10 抽必得四星或以上。',
   },
 };

@@ -1,10 +1,12 @@
 // ── 主循环：场景 / 输入 / 相机 / 互动 ─────────────────────────────
 import { World, T } from './world.js';
 import { Combat } from './combat.js';
-import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE, QUESTS } from './data.js';
+import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE } from './data.js';
+import { DIALOGUES } from './story.js';
+import { sfx, unlockAudio } from './audio.js';
 import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant,
-         hpOf, setHp, noteProgress, awardText, partyIds } from './state.js';
-import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults } from './ui.js';
+         hpOf, setHp, noteProgress, awardText, partyIds, curQuest } from './state.js';
+import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults, showDialogue, dialogueOpen } from './ui.js';
 import { clamp, dist, lerp, toast, rnd, fmt, isTouch, $ } from './util.js';
 
 // 老浏览器 roundRect 兜底
@@ -121,11 +123,13 @@ window.addEventListener('keydown', e=>{
   const k = e.code;
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(k)) e.preventDefault();
   keys.add(k);
+  if(k === 'Space' && started && !isPanelOpen()){ doDodge(); return; }
   if(k === 'Digit1' || k === 'Digit2' || k === 'Digit3' || k === 'Digit4'){
     const i = Number(k.slice(-1)) - 1; setActive(i); updateHUD(); return;
   }
   const act = KEYMAP[k];
   if(!act) return;
+  if(dialogueOpen()) return;
   if(isPanelOpen()){ if(k === 'Escape') closePanel(); return; }
   if(act === 'attack') doAttack();
   if(act === 'skill') doSkill();
@@ -169,6 +173,7 @@ if(stick){
 
 // 点击攻击（画面上非 UI 区域）
 canvas.addEventListener('pointerdown', e=>{
+  unlockAudio();
   if(isPanelOpen() || !started) return;
   if(e.pointerType === 'touch'){
     // 右侧区域点击 = 攻击
@@ -184,6 +189,15 @@ function doAttack(){
   player.atkCd = def.weapon === '弓' || def.weapon === '法器' ? 0.5 : 0.4;
   combat.normalAttack(player);
 }
+function doDodge(){
+  if(player.stamina < 16) return;
+  player.stamina -= 16;
+  player.dashT = 0.17;
+  player.dashX = Math.cos(player.face)*470;
+  player.dashY = Math.sin(player.face)*470;
+  combat.invuln = Math.max(combat.invuln, 0.28);
+  sfx.step();
+}
 function doSkill(){ if(combat.useSkill(player)) updateHUD(); }
 function doBurst(){ if(combat.useBurst(player)) updateHUD(); }
 
@@ -198,11 +212,34 @@ function nearestPoi(){
       if(p.type==='totem' && p.lit) continue;
       if(p.type==='boss') continue;
       if(p.type==='camp') continue;
+      if(p.type==='npc' && p.npc === 'mo' && !state.world.bossDead) continue;
       bd = d; best = p;
     }
   }
   return best;
 }
+function talkTo(p){
+  const qi = state.quest.index;
+  let lines = null;
+  if(p.npc === 'lan'){
+    if(qi === 0)      lines = DIALOGUES.intro;
+    else if(qi === 1) lines = [{ who:'lan', text:'荒原上的游荡者，别客气——它们先动的手。' }];
+    else if(qi === 2) lines = DIALOGUES.afterKill;
+    else if(qi === 3) lines = DIALOGUES.totemsDone;
+    else if(qi === 4) lines = [{ who:'lan', text:'北境那边，裂界正开着口子。去吧，我在营地守着灯。' }];
+    else              lines = [{ who:'lan', text:'风把你的名字带到很远的地方去了。' }];
+  } else if(p.npc === 'mo'){
+    if(state.world.bossDead) lines = DIALOGUES.afterBoss;
+    else lines = [{ who:'mo', text:'……还没到时候。先把那颗眼摘了再来。' }];
+  }
+  if(!lines) return;
+  showDialogue(lines, ()=>{
+    const r = noteProgress('talk');
+    if(r?.done) toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3000);
+    updateHUD(); persist();
+  });
+}
+
 function interact(){
   const p = nearestPoi();
   if(!p){ 
@@ -234,6 +271,8 @@ function interact(){
     persist(); updateHUD();
   } else if(p.type === 'waypoint'){
     healAll();
+  } else if(p.type === 'npc'){
+    talkTo(p);
   }
 }
 
@@ -249,6 +288,7 @@ function loop(now){
 }
 
 function update(dt, t){
+  if(combat.hitstop > 0) dt *= 0.28;
   // 移动
   let mx = 0, my = 0;
   if(keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
@@ -261,7 +301,7 @@ function update(dt, t){
   if(player.moving){
     const nx = mx/m, ny = my/m;
     let sp = player.speed;
-    const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight') || keys.has('Space');
+    const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
     if(sprint && player.stamina > 1){ sp *= 1.62; player.stamina = Math.max(0, player.stamina - 26*dt); }
     else player.stamina = Math.min(100, player.stamina + 20*dt);
     if(player.dashT > 0){
@@ -301,12 +341,21 @@ function update(dt, t){
     if(Math.hypot(bx-player.x, by-player.y) < 460){
       bossSpawned = true;
       combat.spawnBoss(bp);
-      toast('深渊之眼苏醒！', 2600);
+      sfx.boss();
+      showDialogue(DIALOGUES.bossIntro);
     }
   }
   if(bp && !state.world.bossDead && !combat.enemies.some(e=>e.boss)){
     const bx = (bp.tx+0.5)*world.ts, by = (bp.ty+0.5)*world.ts;
     if(Math.hypot(bx-player.x, by-player.y) > 900) bossSpawned = false;
+  }
+
+  // NPC 任务标记
+  const q = curQuest();
+  for(const p of world.pois){
+    if(p.type !== 'npc') continue;
+    if(p.npc === 'lan') p.marker = q?.goal.type === 'talk' && state.quest.index === 0;
+    if(p.npc === 'mo')  p.marker = state.world.bossDead && q?.goal.type === 'talk';
   }
 
   // 交互提示
@@ -345,10 +394,14 @@ function locName(){
 function render(t){
   ctx.clearRect(0,0,W,H);
   if(!world) return;
+  const sh = combat.shake || 0;
+  ctx.save();
+  if(sh > 0.2) ctx.translate(rnd(sh, -sh), rnd(sh, -sh));
   world.draw(ctx, cam, W, H, t);
   drawParticles();
   drawPlayer(t);
   combat.draw(ctx, cam, W, H, t);
+  ctx.restore();
   drawPrompt();
   drawVignette(t);
 }
@@ -364,44 +417,92 @@ function drawParticles(){
   ctx.globalAlpha = 1;
 }
 
+const LOOK = {
+  lin:  { hair:'#ff8a5c', cloth:'#57281f', trim:'#ffd9a8' },
+  lan:  { hair:'#7fd0ff', cloth:'#173a55', trim:'#c8ecff' },
+  sun:  { hair:'#c9a6ff', cloth:'#2a2150', trim:'#eadcff' },
+  yan:  { hair:'#ffcf5c', cloth:'#3d3120', trim:'#ffe9b0' },
+  ji:   { hair:'#bfeeff', cloth:'#1e3a47', trim:'#e6faff' },
+  you:  { hair:'#8ef0c8', cloth:'#1d3f37', trim:'#d8fff0' },
+  zhi:  { hair:'#b6e87a', cloth:'#2a3a1e', trim:'#e8ffcb' },
+  ying: { hair:'#ffb37a', cloth:'#4a2a1c', trim:'#ffe0bd' },
+  chi:  { hair:'#ff6a4a', cloth:'#5a1f18', trim:'#ffc9a8' },
+  mu:   { hair:'#a8dcff', cloth:'#1d3346', trim:'#dcf3ff' },
+  jing: { hair:'#d0a8ff', cloth:'#2b2350', trim:'#efe0ff' },
+  tai:  { hair:'#c8f09a', cloth:'#263a20', trim:'#eeffd6' },
+};
+
+function drawWeapon(ctx, weapon, c, t){
+  ctx.save();
+  ctx.rotate(-0.5 + Math.sin(t*2)*0.05);
+  if(weapon === '双手剑'){
+    ctx.fillStyle='#cfd8e6'; ctx.fillRect(6, -3, 26, 6);
+    ctx.fillStyle='#8a97a8'; ctx.fillRect(4, -5, 4, 10);
+    ctx.fillStyle=c; ctx.fillRect(2, -2, 4, 4);
+  } else if(weapon === '单手剑'){
+    ctx.fillStyle='#dfe8f5'; ctx.fillRect(6, -2, 20, 4);
+    ctx.fillStyle='#8a97a8'; ctx.fillRect(4, -4, 3, 8);
+  } else if(weapon === '长柄'){
+    ctx.fillStyle='#9a7248'; ctx.fillRect(2, -1.5, 34, 3);
+    ctx.fillStyle='#e6eefc'; ctx.beginPath(); ctx.moveTo(36,-4); ctx.lineTo(46,0); ctx.lineTo(36,4); ctx.closePath(); ctx.fill();
+  } else if(weapon === '弓'){
+    ctx.strokeStyle='#caa06a'; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.arc(10, 0, 13, -1.25, 1.25); ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(13.5,-12); ctx.lineTo(13.5,12); ctx.stroke();
+  } else { // 法器
+    ctx.fillStyle=c; ctx.globalAlpha=.85;
+    ctx.beginPath(); ctx.arc(14, -8 + Math.sin(t*3)*2.5, 5.5, 0, 7); ctx.fill();
+    ctx.globalAlpha=.35; ctx.beginPath(); ctx.arc(14, -8 + Math.sin(t*3)*2.5, 9, 0, 7); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+}
+
 function drawPlayer(t){
   const x = player.x - cam.x + W/2, y = player.y - cam.y + H/2;
   const def = activeDef();
+  const look = LOOK[def.id] || { hair:'#e8c887', cloth:'#1b2a3d', trim:'#ffffff' };
   const c = ELEMENTS[def.elem].color;
-  const bob = player.moving ? Math.sin(player.anim)*2.2 : Math.sin(t*2)*1.1;
+  const bob = player.moving ? Math.sin(player.anim)*2.4 : Math.sin(t*2)*1.2;
   ctx.save();
   ctx.translate(x, y);
+
   // 影子
   ctx.fillStyle = 'rgba(0,0,0,.34)';
-  ctx.beginPath(); ctx.ellipse(0, 12, 13, 5, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, 13, 14, 5.4, 0, 0, 7); ctx.fill();
+
   // 元素光环
-  const g = ctx.createRadialGradient(0,-4,2,0,-4,34);
+  const g = ctx.createRadialGradient(0,-4,2,0,-4,36);
   g.addColorStop(0, ELEMENTS[def.elem].glow); g.addColorStop(1,'rgba(0,0,0,0)');
-  ctx.globalAlpha = .55; ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(0,-4,34,0,7); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.globalAlpha = .5; ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0,-4,36,0,7); ctx.fill(); ctx.globalAlpha = 1;
+
+  // 披风
+  ctx.fillStyle = look.cloth;
+  ctx.beginPath(); ctx.moveTo(-8, -3+bob*0.3); ctx.lineTo(0, 16+bob*0.3); ctx.lineTo(8, -3+bob*0.3); ctx.closePath(); ctx.fill();
   // 身体
-  ctx.fillStyle = '#1b2a3d';
-  ctx.beginPath(); ctx.roundRect(-7, -6+bob*0.3, 14, 18, 5); ctx.fill();
-  // 披风（元素色）
-  ctx.fillStyle = c; ctx.globalAlpha = .9;
-  ctx.beginPath(); ctx.moveTo(-8, -2+bob*0.3); ctx.lineTo(0, 15+bob*0.3); ctx.lineTo(8, -2+bob*0.3); ctx.closePath(); ctx.fill();
-  ctx.globalAlpha = 1;
+  ctx.fillStyle = look.trim; ctx.globalAlpha=.22;
+  ctx.beginPath(); ctx.roundRect(-6.5, -6+bob*0.3, 13, 17, 5); ctx.fill(); ctx.globalAlpha=1;
   // 头
-  ctx.fillStyle = '#f6e3c8';
-  ctx.beginPath(); ctx.arc(0, -13+bob, 7.4, 0, 7); ctx.fill();
-  ctx.fillStyle = c;
-  ctx.beginPath(); ctx.arc(0, -16+bob, 7.4, Math.PI, 0); ctx.fill();
-  // 面朝指示
-  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(Math.cos(player.face)*10, Math.sin(player.face)*6 - 6);
-  ctx.lineTo(Math.cos(player.face)*16, Math.sin(player.face)*10 - 6); ctx.stroke();
+  ctx.fillStyle = '#f7e6cd';
+  ctx.beginPath(); ctx.arc(0, -13+bob, 7.2, 0, 7); ctx.fill();
+  // 头发
+  ctx.fillStyle = look.hair;
+  ctx.beginPath(); ctx.arc(0, -15.5+bob, 7.6, Math.PI*1.02, Math.PI*1.98); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-6.4, -11+bob, 2.6, 4.4, .35, 0, 7); ctx.fill();
+  // 眼睛（朝向）
+  const ex = Math.cos(player.face)*1.6, ey = Math.sin(player.face)*1.2;
+  ctx.fillStyle = '#2a2233';
+  ctx.beginPath(); ctx.arc(-2.4+ex, -12+ey+bob, 1.1, 0, 7); ctx.arc(2.4+ex, -12+ey+bob, 1.1, 0, 7); ctx.fill();
+  // 武器
+  drawWeapon(ctx, def.weapon, c, t);
   ctx.restore();
 
   // 玩家血条
-  const st = statsOf(activeId());
   const hp = hpOf(activeId());
   if(hp < 1){
-    const w = 62;
+    const w = 64;
     ctx.fillStyle = 'rgba(4,10,18,.7)'; ctx.fillRect(x-w/2, y-40, w, 6);
     ctx.fillStyle = hp > .3 ? '#63e08d' : '#ff6b6b'; ctx.fillRect(x-w/2+1, y-39, (w-2)*hp, 4);
   }
@@ -433,6 +534,7 @@ function drawVignette(t){
 // ── 标题 ─────────────────────────────────────────
 const title = document.getElementById('titleScreen');
 document.getElementById('btnEnter').onclick = ()=>{
+  unlockAudio(); sfx.chest();
   title.classList.add('hidden');
   started = true;
   last = performance.now();

@@ -2,6 +2,7 @@
 import { ENEMIES, ELEMENTS, REACTIONS, CHAR_BY_ID } from './data.js';
 import { clamp, dist, randInt, pick, chance, rnd, toast, fmt } from './util.js';
 import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText } from './state.js';
+import { sfx } from './audio.js';
 
 const ENEMY_RES = 0.1;
 
@@ -18,6 +19,10 @@ export class Combat {
     this.groupState = {};      // groupId -> { killedAt }
     this.invuln = 0;
     this.hitFlash = 0;
+    this.hitstop = 0;
+    this.shake = 0;
+    this.combo = 0;
+    this.comboT = 0;
     this.combatLog = [];
   }
 
@@ -94,6 +99,9 @@ export class Combat {
     dmg *= rnd(0.94, 1.06);
     dmg = Math.max(1, Math.round(dmg));
     e.hp -= dmg; e.hitFlash = 0.16;
+    this.hitstop = Math.max(this.hitstop, isCrit ? 0.055 : 0.032);
+    this.shake = Math.max(this.shake, isCrit ? 5 : 2.6);
+    sfx.hit(elem, isCrit);
     this.pushNumber(e.x + rnd(16,-16), e.y - e.r - 6, String(dmg), isCrit ? '#ffd166' : '#ffffff', isCrit);
     if(e.hp <= 0) this.killEnemy(e);
     return dmg;
@@ -133,6 +141,7 @@ export class Combat {
   killEnemy(e){
     if(e.dead) return;
     e.dead = true;
+    sfx.kill();
     const d = ENEMIES[e.type];
     this.pushNumber(e.x, e.y - e.r - 20, '击败', '#b8f3c9', false, 1.1);
     for(let i=0;i<8;i++) this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:rnd(140,-140), vy:rnd(-40,-160), life:0.7, max:0.7, color:d.color });
@@ -168,13 +177,17 @@ export class Combat {
 
   normalAttack(player){
     const id = activeId(), def = CHAR_BY_ID[id], st = statsOf(id);
+    this.comboT = 1.15;
+    this.combo = (this.combo % 3) + 1;
+    const finisher = this.combo === 3;
     const ranged = def.weapon === '弓' || def.weapon === '法器';
     const range = ranged ? 340 : 96;
     const t = this.targetNear(player.x, player.y, range);
     const ang = t ? Math.atan2(t.y-player.y, t.x-player.x) : player.face;
-    this.slash(player.x + Math.cos(ang)*30, player.y + Math.sin(ang)*30, ang, ELEMENTS[def.elem].color, ranged?44:62);
+    this.slash(player.x + Math.cos(ang)*30, player.y + Math.sin(ang)*30, ang, ELEMENTS[def.elem].color, ranged?44:(finisher?86:62));
+    if(finisher) this.shake = Math.max(this.shake, 3.2);
     if(!t){ return null; }
-    const mult = ranged ? 0.78 : 0.92;
+    const mult = (ranged ? 0.78 : 0.92) * (finisher ? 1.75 : 1);
     const dmg = this.hitEnemy(t, { atk: st.atk, mult, elem: def.elem === 'geo' || def.elem === 'anemo' ? def.elem : def.elem, src:'attack' });
     this.gainEnergy(id, 3);
     this.effects.push({ kind:'bolt', x:player.x, y:player.y, x2:t.x, y2:t.y, color: ELEMENTS[def.elem].color, life:0.16, max:0.16 });
@@ -188,6 +201,7 @@ export class Combat {
     const sk = def.skill;
     this.cd[key] = sk.cd;
     this.gainEnergy(id, sk.gain);
+    sfx.skill(def.elem);
     this.skillVfx(player, def, sk);
     const hitAll = (radius, mult, elem, extra={})=>{
       let n = 0;
@@ -234,7 +248,10 @@ export class Combat {
     if((this.energy[id]||0) < need) { toast(`元素能量不足（${Math.floor(this.energy[id]||0)}/${need}）`); return false; }
     this.energy[id] = 0;
     const b = def.burst;
-    this.invuln = 0.8;
+    this.invuln = 0.9;
+    sfx.burst(def.elem);
+    this.shake = Math.max(this.shake, 7);
+    this.hitstop = 0.09;
     this.ring(player.x, player.y, (b.radius||110)+30, ELEMENTS[def.elem].color, 0.9);
     this.effects.push({ kind:'burst', x:player.x, y:player.y, r:(b.radius||110), color: ELEMENTS[def.elem].color, life:1.0, max:1.0 });
     const strike = (mult)=>{
@@ -285,6 +302,9 @@ export class Combat {
     this.playerRef = player;
     this.invuln = Math.max(0, this.invuln - dt);
     this.hitFlash = Math.max(0, this.hitFlash - dt);
+    this.shake = Math.max(0, this.shake - dt*22);
+    this.hitstop = Math.max(0, this.hitstop - dt);
+    if(this.comboT > 0){ this.comboT -= dt; if(this.comboT <= 0) this.combo = 0; }
     for(const k in this.cd) if(this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k]-dt);
 
     // 敌人 AI
@@ -314,10 +334,17 @@ export class Combat {
           e.y += Math.sin(ang)*e.speed*dt;
         }
         e.atkCd -= dt;
-        if(e.atkCd <= 0 && d < e.r + 46){
-          e.atkCd = rnd(1.6, 1.0);
-          e.windup = 0.4;
-          setTimeout(()=>{ if(!e.dead && dist(e, player) < e.r + 62) this.hurtPlayer(e.atk, e.elem); }, 380);
+        if(e.atkCd <= 0 && d < e.r + 46 && !e.tele){
+          e.atkCd = rnd(1.7, 1.1);
+          e.tele = 0.42;
+        }
+        if(e.tele){
+          e.tele -= dt;
+          if(e.tele <= 0){
+            e.tele = 0;
+            this.ring(e.x, e.y, e.r + 42, '#ff8a8a', 0.26);
+            if(dist(e, player) < e.r + 60) this.hurtPlayer(e.atk, e.elem);
+          }
         }
       }
     }
@@ -342,6 +369,7 @@ export class Combat {
           if(e.dead) continue;
           if(dist(e, f) < f.r + e.r) this.hitEnemy(e, { atk: f.atk, mult: 1, elem: f.elem });
         }
+        if(f.heal) this.healParty(f.heal);
         this.ring(f.x, f.y, f.r*0.9, ELEMENTS[f.elem].color, 0.3);
       }
     }
@@ -380,6 +408,15 @@ export class Combat {
   }
 
   bossAI(b, dt, player, d, ang){
+    if(!b.phase2 && b.hp < b.maxHp * 0.5){
+      b.phase2 = true; b.speed *= 1.35; b.atk *= 1.15;
+      this.ring(b.x, b.y, 240, '#c9a6ff', 1.2);
+      this.shake = Math.max(this.shake, 10);
+      sfx.boss();
+      this.pushNumber(b.x, b.y - b.r - 30, '第二阶段', '#c9a6ff', true, 1.2);
+      this.spawnEnemy('hound', b.x + 80, b.y + 60, b.group);
+      this.spawnEnemy('hound', b.x - 80, b.y + 60, b.group);
+    }
     b.patternT -= dt;
     if(b.charging > 0){
       b.charging -= dt;
@@ -428,6 +465,8 @@ export class Combat {
     const cur = hpOf(id);
     setHp(id, Math.max(0, cur - frac));
     this.hitFlash = 0.35;
+    sfx.hurt();
+    this.shake = Math.max(this.shake, 6);
     this.pushNumber((this.playerRef?.x??0), (this.playerRef?.y??0)-30, '-'+Math.round(dmg), '#ff8a8a', false, 1.05);
     if(hpOf(id) <= 0){
       const anyAlive = state.party.some((cid,i)=> cid && hpOf(cid) > 0);
@@ -510,6 +549,12 @@ export class Combat {
         ctx.globalAlpha = .85; ctx.beginPath(); ctx.arc(0, 0, e.r+6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
       }
       ctx.restore();
+      if(e.tele > 0){
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = '#ff8a8a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(x, y, e.r + 34, -1.1, 1.1); ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
       // 血条
       if(e.hp < e.maxHp || e.boss){
         const w = e.boss ? 120 : Math.max(30, e.r*2.4);
