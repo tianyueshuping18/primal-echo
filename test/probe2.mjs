@@ -1,0 +1,17 @@
+import { stepFrame, key, doc } from './harness.mjs';
+await import('../js/main.js');
+const G = globalThis.__game; const { combat, player } = G;
+doc.getElementById('btnEnter').onclick();
+stepFrame(16); stepFrame(33);
+console.log('active char', (await import('../js/state.js')).state.party, G.player.x, G.player.y);
+const e = combat.spawnEnemy('wanderer', player.x + 40, player.y);
+console.log('enemy', e.x, e.y, 'dist', Math.hypot(e.x-player.x, e.y-player.y), 'r', e.r);
+console.log('atkCd', player.atkCd, 'face', player.face);
+const t = combat.targetNear(player.x, player.y, 96);
+console.log('targetNear ->', t && t.id);
+const dmg = combat.normalAttack(player);
+console.log('normalAttack dmg', dmg, 'hp', e.hp);
+console.log('--- via key J ---');
+player.atkCd = 0;
+key('KeyJ'); stepFrame(50);
+console.log('after key J: atkCd', player.atkCd, 'hp', e.hp);

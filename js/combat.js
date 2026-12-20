@@ -1,0 +1,569 @@
+// ── 战斗：敌人 / 元素反应 / 技能 / 特效 ───────────────────────────
+import { ENEMIES, ELEMENTS, REACTIONS, CHAR_BY_ID } from './data.js';
+import { clamp, dist, randInt, pick, chance, rnd, toast, fmt } from './util.js';
+import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText } from './state.js';
+
+const ENEMY_RES = 0.1;
+
+export class Combat {
+  constructor(world){
+    this.world = world;
+    this.enemies = [];
+    this.projectiles = [];
+    this.effects = [];
+    this.numbers = [];
+    this.fields = [];
+    this.energy = {};          // charId -> 能量
+    this.cd = {};              // charId+"_skill" -> 剩余秒
+    this.groupState = {};      // groupId -> { killedAt }
+    this.invuln = 0;
+    this.hitFlash = 0;
+    this.combatLog = [];
+  }
+
+  reset(){
+    this.enemies.length = 0; this.projectiles.length = 0; this.effects.length = 0;
+    this.numbers.length = 0; this.fields.length = 0;
+  }
+
+  // ── 生成 ─────────────────────────────────────────
+  spawnGroup(g){
+    const now = performance.now()/1000;
+    const st = this.groupState[g.id];
+    if(st && st.alive && this.enemies.some(e=>e.group===g.id)) return;
+    if(st && st.respawnAt && now < st.respawnAt) return;
+    const cx = (g.tx + 0.5) * this.world.ts, cy = (g.ty + 0.5) * this.world.ts;
+    g.group.forEach((type, i)=>{
+      const a = (i/Math.max(1,g.group.length))*Math.PI*2 + rnd(0.7);
+      const d = 26 + rnd(34);
+      this.spawnEnemy(type, cx + Math.cos(a)*d, cy + Math.sin(a)*d, g.id);
+    });
+    this.groupState[g.id] = { alive:true, respawnAt:0 };
+  }
+
+  spawnEnemy(type, x, y, group=null){
+    const d = ENEMIES[type];
+    if(!d) return null;
+    const e = {
+      id: 'e'+(this.enemies.length+1)+'_'+type,
+      type, group, name:d.name, elem:d.elem,
+      x, y, r:d.r, hp:d.hp, maxHp:d.hp,
+      atk:d.atk, speed:d.speed, melee:!!d.melee, ranged:!!d.ranged, boss:!!d.boss,
+      color:d.color, aura:null, auraT:0, atkCd: rnd(1.2, 0.2), hitFlash:0,
+      windup:0, vx:0, vy:0, dead:false, wobble: rnd(6.28),
+      dot: 0, dotT: 0, slow: 0, res: ENEMY_RES,
+    };
+    this.enemies.push(e);
+    return e;
+  }
+
+  spawnBoss(at){
+    const cx = (at.tx + 0.5) * this.world.ts, cy = (at.ty + 0.5) * this.world.ts;
+    const b = this.spawnEnemy('boss', cx, cy);
+    if(b){ b.pattern = 0; b.patternT = 1.4; b.charging = 0; }
+    return b;
+  }
+
+  // ── 元素反应 ─────────────────────────────────────
+  reaction(aura, elem){
+    if(!aura || aura === elem) return null;
+    if(elem === 'anemo') return { name:'扩散', mult:1.15, color:'#a5f5d8', swirl:true };
+    if(elem === 'geo')   return { name:'结晶', mult:1.0,  color:'#ffcf5c', crystal:true };
+    return REACTIONS.find(r => (r.a===aura && r.b===elem)) || null;
+  }
+
+  hitEnemy(e, { atk, mult=1, elem='none', crit=0.15, critMult=1.8, src='attack', amp=0 }){
+    if(!e || e.dead) return 0;
+    const rx = this.reaction(e.aura, elem);
+    let m = mult, label = null, color = ELEMENTS[elem]?.color || '#fff';
+    if(rx){
+      m *= rx.mult; label = rx.name; color = rx.color;
+      if(rx.aoe){ this.explode(e.x, e.y, rx.aoe, elem === 'none' ? 'pyro' : elem, atk*0.6, 0.9); }
+      if(rx.dot){ e.dot = rx.dot; e.dotT = 6; }
+      if(rx.resDown){ e.res = Math.max(-0.1, e.res - rx.resDown); }
+      if(rx.swirl){ this.swirl(e, e.aura, atk); }
+      if(rx.crystal){ this.crystal(e); }
+      if(rx.bloom){ this.explode(e.x, e.y, 58, 'dendro', atk*0.8, 0.8); }
+      if(label) this.pushNumber(e.x, e.y - e.r - 12, label, color, false, 0.85);
+      e.aura = null; e.auraT = 0;
+    } else if(elem !== 'none' && elem !== 'anemo' && elem !== 'geo'){
+      e.aura = elem; e.auraT = 8;
+    }
+    const isCrit = Math.random() < crit + amp;
+    let dmg = atk * m * (1 - e.res) * (isCrit ? critMult : 1);
+    dmg *= rnd(0.94, 1.06);
+    dmg = Math.max(1, Math.round(dmg));
+    e.hp -= dmg; e.hitFlash = 0.16;
+    this.pushNumber(e.x + rnd(16,-16), e.y - e.r - 6, String(dmg), isCrit ? '#ffd166' : '#ffffff', isCrit);
+    if(e.hp <= 0) this.killEnemy(e);
+    return dmg;
+  }
+
+  swirl(enemy, auraElem, atk){
+    if(!auraElem) return;
+    for(const o of this.enemies){
+      if(o === enemy || o.dead) continue;
+      if(dist(o, enemy) < 110){
+        const d = Math.round(atk * 0.5 * (1 - o.res));
+        o.hp -= d;
+        this.pushNumber(o.x, o.y - o.r, String(d), ELEMENTS[auraElem].color, false, 0.8);
+        if(o.hp <= 0) this.killEnemy(o);
+      }
+    }
+    this.ring(enemy.x, enemy.y, 110, ELEMENTS[auraElem].color, 0.4);
+  }
+  crystal(enemy){
+    this.ring(enemy.x, enemy.y, 46, '#ffcf5c', 0.5);
+    this.shieldAdd = Math.min(0.6, (this.shieldAdd||0) + 0.12);
+    this.playerShield = Math.min(0.5, (this.playerShield||0) + 0.07);
+  }
+  explode(x, y, r, elem, atk, life=0.5){
+    this.ring(x, y, r, ELEMENTS[elem]?.color || '#fff', life);
+    for(const o of this.enemies){
+      if(o.dead) continue;
+      if(dist(o, {x,y}) < r + o.r){
+        const d = Math.round(atk * (1 - o.res));
+        o.hp -= d;
+        this.pushNumber(o.x, o.y - o.r, String(d), '#ffcf8b', false, 0.9);
+        if(o.hp <= 0) this.killEnemy(o);
+      }
+    }
+  }
+
+  killEnemy(e){
+    if(e.dead) return;
+    e.dead = true;
+    const d = ENEMIES[e.type];
+    this.pushNumber(e.x, e.y - e.r - 20, '击败', '#b8f3c9', false, 1.1);
+    for(let i=0;i<8;i++) this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:rnd(140,-140), vy:rnd(-40,-160), life:0.7, max:0.7, color:d.color });
+    grant({ mora: d.mora, books: e.boss ? 6 : (chance(0.22) ? 1 : 0) });
+    state.stats.kills++;
+    const pr = noteProgress('kill');
+    if(pr?.done) toast(`任务完成：${pr.quest.title}　${awardText(pr.reward)}`, 3000);
+    if(e.boss){
+      state.world.bossDead = true;
+      const bp = this.world.pois.find(p=>p.type==='boss'); if(bp) bp.dead = true;
+      const r = noteProgress('boss');
+      if(r?.done) toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3200);
+      this.ring(e.x, e.y, 220, '#c9a6ff', 1.4);
+    }
+  }
+
+  pushNumber(x, y, text, color, crit=false, scale=1){
+    this.numbers.push({ x, y, text, color, crit, scale, life: crit?1.05:0.85, max: crit?1.05:0.85, vy: crit?-46:-34 });
+  }
+  ring(x, y, r, color, life=0.45){ this.effects.push({ kind:'ring', x, y, r, color, life, max:life }); }
+  slash(x, y, ang, color, r=60){ this.effects.push({ kind:'slash', x, y, ang, color, r, life:0.22, max:0.22 }); }
+
+  // ── 玩家动作 ─────────────────────────────────────
+  targetNear(x, y, range){
+    let best=null, bd=range;
+    for(const e of this.enemies){
+      if(e.dead) continue;
+      const d = dist({x,y}, e) - e.r;
+      if(d < bd){ bd = d; best = e; }
+    }
+    return best;
+  }
+
+  normalAttack(player){
+    const id = activeId(), def = CHAR_BY_ID[id], st = statsOf(id);
+    const ranged = def.weapon === '弓' || def.weapon === '法器';
+    const range = ranged ? 340 : 96;
+    const t = this.targetNear(player.x, player.y, range);
+    const ang = t ? Math.atan2(t.y-player.y, t.x-player.x) : player.face;
+    this.slash(player.x + Math.cos(ang)*30, player.y + Math.sin(ang)*30, ang, ELEMENTS[def.elem].color, ranged?44:62);
+    if(!t){ return null; }
+    const mult = ranged ? 0.78 : 0.92;
+    const dmg = this.hitEnemy(t, { atk: st.atk, mult, elem: def.elem === 'geo' || def.elem === 'anemo' ? def.elem : def.elem, src:'attack' });
+    this.gainEnergy(id, 3);
+    this.effects.push({ kind:'bolt', x:player.x, y:player.y, x2:t.x, y2:t.y, color: ELEMENTS[def.elem].color, life:0.16, max:0.16 });
+    return dmg;
+  }
+
+  useSkill(player){
+    const id = activeId(), def = activeDef(), st = statsOf(id);
+    const key = id+'_skill';
+    if((this.cd[key]||0) > 0) return false;
+    const sk = def.skill;
+    this.cd[key] = sk.cd;
+    this.gainEnergy(id, sk.gain);
+    this.skillVfx(player, def, sk);
+    const hitAll = (radius, mult, elem, extra={})=>{
+      let n = 0;
+      for(const e of this.enemies){
+        if(e.dead) continue;
+        if(dist(e, player) < radius + e.r){ this.hitEnemy(e, Object.assign({ atk: st.atk, mult, elem }, extra)); n++; }
+      }
+      return n;
+    };
+    switch(sk.type){
+      case 'aoe':   hitAll(sk.radius, sk.mult, def.elem); break;
+      case 'cone':  hitAll(sk.radius*0.9, sk.mult, def.elem); break;
+      case 'dash': {
+        const ang = player.face;
+        player.dashX = Math.cos(ang)*150; player.dashY = Math.sin(ang)*150; player.dashT = 0.18;
+        const t = this.targetNear(player.x, player.y, 220);
+        if(t) this.hitEnemy(t, { atk: st.atk, mult: sk.mult, elem: def.elem });
+        hitAll(90, sk.mult*0.6, def.elem);
+        break;
+      }
+      case 'shot': {
+        const t = this.targetNear(player.x, player.y, sk.radius);
+        if(t){
+          this.effects.push({ kind:'bolt', x:player.x, y:player.y, x2:t.x, y2:t.y, color: ELEMENTS[def.elem].color, life:0.2, max:0.2 });
+          this.hitEnemy(t, { atk: st.atk, mult: sk.mult, elem: def.elem });
+        }
+        break;
+      }
+      case 'shield':
+        this.playerShield = Math.min(0.6, (this.playerShield||0) + sk.shield);
+        hitAll(sk.radius, sk.mult, def.elem);
+        break;
+      case 'heal':
+        hitAll(sk.radius, sk.mult, def.elem);
+        this.healParty(sk.heal);
+        break;
+    }
+    return true;
+  }
+
+  useBurst(player){
+    const id = activeId(), def = activeDef(), st = statsOf(id);
+    const need = def.burst.cost;
+    if((this.energy[id]||0) < need) { toast(`元素能量不足（${Math.floor(this.energy[id]||0)}/${need}）`); return false; }
+    this.energy[id] = 0;
+    const b = def.burst;
+    this.invuln = 0.8;
+    this.ring(player.x, player.y, (b.radius||110)+30, ELEMENTS[def.elem].color, 0.9);
+    this.effects.push({ kind:'burst', x:player.x, y:player.y, r:(b.radius||110), color: ELEMENTS[def.elem].color, life:1.0, max:1.0 });
+    const strike = (mult)=>{
+      for(const e of this.enemies){
+        if(e.dead) continue;
+        if(dist(e, player) < (b.radius||120) + e.r) this.hitEnemy(e, { atk: st.atk, mult, elem: def.elem, crit:0.25 });
+      }
+    };
+    if(b.type === 'field'){
+      strike(b.mult*0.6);
+      this.fields.push({ x:player.x, y:player.y, r:b.radius, elem:def.elem, life:b.dur, max:b.dur, tick:b.tick, timer:0, atk:st.atk*0.6 });
+    } else if(b.type === 'heal'){
+      strike(b.mult);
+      this.healParty(b.heal);
+    } else if(b.type === 'multi'){
+      let n = 0;
+      const iv = setInterval(()=>{
+        strike(b.mult/b.hits);
+        this.ring(player.x, player.y, b.radius, ELEMENTS[def.elem].color, 0.3);
+        if(++n >= (b.hits||3)) clearInterval(iv);
+      }, 110);
+    } else {
+      strike(b.mult);
+    }
+    toast(`✦ ${def.name} · ${b.name}`);
+    return true;
+  }
+
+  healParty(frac){
+    for(const cid of Object.keys(state.chars)){
+      if(!state.chars[cid].owned) continue;
+      setHp(cid, Math.min(1, hpOf(cid) + frac));
+    }
+    this.pushNumber(this.playerRef?.x ?? 0, (this.playerRef?.y ?? 0)-40, '治疗', '#9df5b8', false, 1);
+  }
+
+  gainEnergy(id, n){ this.energy[id] = Math.min(120, (this.energy[id]||0) + n); }
+
+  skillVfx(player, def, sk){
+    const col = ELEMENTS[def.elem].color;
+    this.ring(player.x, player.y, (sk.radius||90)*0.7, col, 0.4);
+    this.effects.push({ kind:'burst', x:player.x, y:player.y, r:(sk.radius||90)*0.6, color:col, life:0.5, max:0.5 });
+    if(sk.type==='shot') this.effects.push({ kind:'bolt', x:player.x, y:player.y, x2:player.x+Math.cos(player.face)*240, y2:player.y+Math.sin(player.face)*240, color:col, life:0.18, max:0.18 });
+  }
+
+  // ── 更新 ─────────────────────────────────────────
+  update(dt, player, hooks={}){
+    this.playerRef = player;
+    this.invuln = Math.max(0, this.invuln - dt);
+    this.hitFlash = Math.max(0, this.hitFlash - dt);
+    for(const k in this.cd) if(this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k]-dt);
+
+    // 敌人 AI
+    for(const e of this.enemies){
+      if(e.dead) continue;
+      e.auraT -= dt; if(e.auraT <= 0) e.aura = null;
+      e.hitFlash = Math.max(0, e.hitFlash-dt);
+      if(e.dotT > 0){ e.dotT -= dt; e.hp -= e.dot*dt; if(e.hp <= 0){ this.killEnemy(e); continue; } }
+      e.wobble += dt*3;
+      const d = dist(e, player);
+      const aggro = e.boss ? 700 : 420;
+      if(d > aggro){ continue; }
+      const ang = Math.atan2(player.y-e.y, player.x-e.x);
+      if(e.boss){ this.bossAI(e, dt, player, d, ang); }
+      else if(e.ranged){
+        const want = d < 150 ? -1 : (d > 300 ? 1 : 0);
+        e.x += Math.cos(ang)*e.speed*want*dt;
+        e.y += Math.sin(ang)*e.speed*want*dt;
+        e.atkCd -= dt;
+        if(e.atkCd <= 0 && d < 420){
+          e.atkCd = rnd(2.4, 1.6);
+          this.spawnProjectile(e, player, e.elem === 'none' ? 'none' : e.elem);
+        }
+      } else {
+        if(d > e.r + 30){
+          e.x += Math.cos(ang)*e.speed*dt;
+          e.y += Math.sin(ang)*e.speed*dt;
+        }
+        e.atkCd -= dt;
+        if(e.atkCd <= 0 && d < e.r + 46){
+          e.atkCd = rnd(1.6, 1.0);
+          e.windup = 0.4;
+          setTimeout(()=>{ if(!e.dead && dist(e, player) < e.r + 62) this.hurtPlayer(e.atk, e.elem); }, 380);
+        }
+      }
+    }
+    this.enemies = this.enemies.filter(e => !e.dead);
+
+    // 投射物
+    for(const p of this.projectiles){
+      p.x += p.vx*dt; p.y += p.vy*dt; p.life -= dt;
+      if(dist(p, player) < 18 + (player.r||12)){
+        this.hurtPlayer(p.atk, p.elem); p.life = 0;
+      }
+      if(this.world.blockedPx(p.x, p.y)) p.life = 0;
+    }
+    this.projectiles = this.projectiles.filter(p=>p.life>0);
+
+    // 领域
+    for(const f of this.fields){
+      f.life -= dt; f.timer -= dt;
+      if(f.timer <= 0){
+        f.timer = f.tick;
+        for(const e of this.enemies){
+          if(e.dead) continue;
+          if(dist(e, f) < f.r + e.r) this.hitEnemy(e, { atk: f.atk, mult: 1, elem: f.elem });
+        }
+        this.ring(f.x, f.y, f.r*0.9, ELEMENTS[f.elem].color, 0.3);
+      }
+    }
+    this.fields = this.fields.filter(f=>f.life>0);
+
+    // 特效 & 数字
+    for(const fx of this.effects){ fx.life -= dt; if(fx.kind==='spark'){ fx.x += fx.vx*dt; fx.y += fx.vy*dt; fx.vy += 420*dt; } }
+    this.effects = this.effects.filter(f=>f.life>0);
+    for(const n of this.numbers){ n.life -= dt; n.y += n.vy*dt; n.vy *= 0.92; }
+    this.numbers = this.numbers.filter(n=>n.life>0);
+
+    // 脱战回血
+    const inCombat = this.enemies.some(e=>!e.dead && dist(e, player) < 320);
+    if(!inCombat){
+      for(const cid of Object.keys(state.chars)){
+        if(state.chars[cid].owned && hpOf(cid) < 1) setHp(cid, Math.min(1, hpOf(cid) + 0.022*dt));
+      }
+    }
+    // 护盾衰减
+    if(this.playerShield > 0) this.playerShield = Math.max(0, this.playerShield - dt*0.06);
+
+    // 敌人营地刷新
+    const now = performance.now()/1000;
+    for(const g of this.world.spawns){
+      const gx = (g.tx+0.5)*this.world.ts, gy = (g.ty+0.5)*this.world.ts;
+      const dd = Math.hypot(gx-player.x, gy-player.y);
+      const st = this.groupState[g.id];
+      const alive = this.enemies.some(e=>e.group===g.id && !e.dead);
+      if(alive){ if(st) st.alive = true; continue; }
+      if(st && st.alive && !st.respawnAt){ st.alive = false; st.respawnAt = now + 75; continue; }
+      if(dd < 620 && (!st || !st.respawnAt || now > st.respawnAt)){
+        this.spawnGroup(g);
+        this.groupState[g.id] = { alive:true, respawnAt:0 };
+      }
+    }
+  }
+
+  bossAI(b, dt, player, d, ang){
+    b.patternT -= dt;
+    if(b.charging > 0){
+      b.charging -= dt;
+      b.x += Math.cos(b.chargeAng)*520*dt;
+      b.y += Math.sin(b.chargeAng)*520*dt;
+      if(dist(b, player) < b.r + 24) this.hurtPlayer(b.atk*1.25, 'electro');
+      if(b.charging <= 0) b.atkCd = 0.9;
+      return;
+    }
+    if(d > b.r + 40){
+      b.x += Math.cos(ang)*b.speed*dt;
+      b.y += Math.sin(ang)*b.speed*dt;
+    }
+    if(b.patternT <= 0){
+      b.pattern = (b.pattern+1) % 3;
+      b.patternT = [2.2, 2.6, 3.0][b.pattern];
+      if(b.pattern === 0){ // 冲锋
+        b.charging = 0.7; b.chargeAng = ang;
+        this.ring(b.x, b.y, 70, '#b28bff', 0.5);
+      } else if(b.pattern === 1){ // 雷环
+        this.ring(b.x, b.y, 190, '#c9a6ff', 0.9);
+        setTimeout(()=>{
+          if(!b.dead && dist(b, player) < 190) this.hurtPlayer(b.atk*0.9, 'electro');
+        }, 700);
+      } else { // 召唤弩手
+        this.spawnEnemy('archer', b.x + rnd(70,-70), b.y + rnd(70,-70), b.group);
+        this.spawnEnemy('shaman', b.x + rnd(90,-90), b.y + rnd(90,-90), b.group);
+        this.ring(b.x, b.y, 120, '#8a6ad8', 0.7);
+      }
+    }
+  }
+
+  spawnProjectile(from, to, elem){
+    const ang = Math.atan2(to.y-from.y, to.x-from.x);
+    const sp = 240;
+    this.projectiles.push({ x:from.x, y:from.y, vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp, life:2.2, atk:from.atk, elem, color: ELEMENTS[elem]?.color || '#fff' });
+  }
+
+  hurtPlayer(amount, elem){
+    if(this.invuln > 0) return;
+    const id = activeId();
+    const st = statsOf(id);
+    let dmg = amount * (1 - st.def/(st.def+520));
+    if(this.playerShield > 0){ this.playerShield = Math.max(0, this.playerShield - 0.12); dmg *= 0.45; }
+    const frac = dmg / st.hp;
+    const cur = hpOf(id);
+    setHp(id, Math.max(0, cur - frac));
+    this.hitFlash = 0.35;
+    this.pushNumber((this.playerRef?.x??0), (this.playerRef?.y??0)-30, '-'+Math.round(dmg), '#ff8a8a', false, 1.05);
+    if(hpOf(id) <= 0){
+      const anyAlive = state.party.some((cid,i)=> cid && hpOf(cid) > 0);
+      if(anyAlive){
+        const next = state.party.findIndex((cid,i)=> cid && hpOf(cid) > 0 && i !== state.active);
+        if(next >= 0){ state.active = next; toast('角色倒下，自动切换'); }
+      } else {
+        this.partyWipe();
+      }
+    }
+  }
+
+  partyWipe(){
+    state.stats.deaths++;
+    for(const cid of Object.keys(state.chars)) setHp(cid, 0.6);
+    this.enemies.length = 0; this.projectiles.length = 0;
+    this.playerRef.x = this.spawnPoint?.x ?? this.playerRef.x;
+    this.playerRef.y = this.spawnPoint?.y ?? this.playerRef.y;
+    toast('队伍击溃，已回到营地复苏', 2600);
+  }
+
+  // ── 渲染 ─────────────────────────────────────────
+  draw(ctx, cam, vw, vh, t){
+    const sx = (e)=> e.x - cam.x + vw/2;
+    const sy = (e)=> e.y - cam.y + vh/2;
+
+    // 领域
+    for(const f of this.fields){
+      const a = clamp(f.life/f.max, 0, 1) * 0.22;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = ELEMENTS[f.elem].color;
+      ctx.beginPath(); ctx.arc(sx(f), sy(f), f.r, 0, 7); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    // 敌人
+    for(const e of this.enemies){
+      if(e.dead) continue;
+      const x = sx(e), y = sy(e);
+      if(x < -60 || y < -60 || x > vw+60 || y > vh+60) continue;
+      const bump = Math.sin(e.wobble)*1.6;
+      ctx.save();
+      ctx.translate(x, y);
+      // 影子
+      ctx.fillStyle = 'rgba(0,0,0,.28)';
+      ctx.beginPath(); ctx.ellipse(0, e.r*0.78, e.r*0.92, e.r*0.34, 0, 0, 7); ctx.fill();
+      const col = e.hitFlash > 0 ? '#ffffff' : e.color;
+      if(e.boss){
+        const r = e.r;
+        ctx.fillStyle = '#221640'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#a98bff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
+        ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, r*0.36, r*0.6, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#120a24'; ctx.beginPath(); ctx.ellipse(0, 0, r*0.15, r*0.38, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(200,170,255,.9)'; ctx.beginPath(); ctx.arc(r*0.5, -r*0.45, 4, 0, 7); ctx.fill();
+      } else if(e.type.startsWith('slime')){
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.ellipse(0, bump, e.r, e.r*0.86, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.45)';
+        ctx.beginPath(); ctx.ellipse(-e.r*0.3, -e.r*0.3+bump, e.r*0.28, e.r*0.2, -0.5, 0, 7); ctx.fill();
+        ctx.fillStyle = '#16202e';
+        ctx.beginPath(); ctx.arc(-4, bump, 1.8, 0, 7); ctx.arc(5, bump, 1.8, 0, 7); ctx.fill();
+      } else {
+        // 人形
+        ctx.fillStyle = '#20303f';
+        ctx.beginPath(); ctx.roundRect(-e.r*0.5, -e.r*0.2, e.r, e.r*1.2, 4); ctx.fill();
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.arc(0, -e.r*0.6, e.r*0.62, 0, 7); ctx.fill();
+        ctx.fillStyle = '#f6e9d0';
+        ctx.beginPath(); ctx.arc(0, -e.r*0.62, e.r*0.42, 0, 7); ctx.fill();
+        ctx.fillStyle = '#2a1d12';
+        ctx.beginPath(); ctx.arc(-e.r*0.16, -e.r*0.66, 2, 0, 7); ctx.arc(e.r*0.16, -e.r*0.66, 2, 0, 7); ctx.fill();
+        if(e.ranged){
+          ctx.strokeStyle = '#8b6b48'; ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(e.r*0.7, bump, e.r*0.7, -1.2, 1.2); ctx.stroke();
+        }
+      }
+      // 元素附着
+      if(e.aura){
+        ctx.strokeStyle = ELEMENTS[e.aura].color; ctx.lineWidth = 2;
+        ctx.globalAlpha = .85; ctx.beginPath(); ctx.arc(0, 0, e.r+6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+      // 血条
+      if(e.hp < e.maxHp || e.boss){
+        const w = e.boss ? 120 : Math.max(30, e.r*2.4);
+        const bx = x - w/2, by = y - e.r - (e.boss? 44 : 20);
+        ctx.fillStyle='rgba(4,10,18,.72)'; ctx.fillRect(bx-1, by-1, w+2, e.boss?7:5);
+        ctx.fillStyle = e.boss ? '#a173ff' : '#ff6b6b';
+        ctx.fillRect(bx, by, w*clamp(e.hp/e.maxHp,0,1), e.boss?5:3);
+        if(e.boss){
+          ctx.fillStyle='#e8d8ff'; ctx.font='600 11px system-ui'; ctx.textAlign='center';
+          ctx.fillText(e.name, x, by-6); ctx.textAlign='left';
+        }
+      }
+    }
+
+    // 投射物
+    for(const p of this.projectiles){
+      ctx.fillStyle = p.color; ctx.globalAlpha = .9;
+      ctx.beginPath(); ctx.arc(sx(p), sy(p), 5, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = p.color; ctx.globalAlpha=.35; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.moveTo(sx(p), sy(p)); ctx.lineTo(sx(p)-p.vx*0.04, sy(p)-p.vy*0.04); ctx.stroke(); ctx.globalAlpha=1;
+    }
+
+    // 特效
+    for(const fx of this.effects){
+      const k = clamp(fx.life/fx.max, 0, 1);
+      if(fx.kind === 'ring'){
+        ctx.globalAlpha = k*0.8; ctx.strokeStyle = fx.color; ctx.lineWidth = 3*k+1;
+        ctx.beginPath(); ctx.arc(sx(fx), sy(fx), fx.r*(1.15-k*0.35), 0, 7); ctx.stroke(); ctx.globalAlpha=1;
+      } else if(fx.kind === 'slash'){
+        ctx.globalAlpha = k; ctx.strokeStyle = fx.color; ctx.lineWidth = 5*k;
+        ctx.beginPath(); ctx.arc(sx(fx), sy(fx), fx.r, fx.ang-0.9, fx.ang+0.9); ctx.stroke(); ctx.globalAlpha=1;
+      } else if(fx.kind === 'bolt'){
+        ctx.globalAlpha = k; ctx.strokeStyle = fx.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(sx({x:fx.x}), sy({y:fx.y})); ctx.lineTo(sx({x:fx.x2}), sy({y:fx.y2})); ctx.stroke(); ctx.globalAlpha=1;
+      } else if(fx.kind === 'burst'){
+        const g = ctx.createRadialGradient(sx(fx),sy(fx),2,sx(fx),sy(fx),fx.r*(1.4-k*0.4));
+        g.addColorStop(0, fx.color); g.addColorStop(1,'rgba(0,0,0,0)');
+        ctx.globalAlpha = k*0.55; ctx.fillStyle=g;
+        ctx.beginPath(); ctx.arc(sx(fx), sy(fx), fx.r*(1.4-k*0.4),0,7); ctx.fill(); ctx.globalAlpha=1;
+      } else if(fx.kind === 'spark'){
+        ctx.globalAlpha = k; ctx.fillStyle = fx.color;
+        ctx.beginPath(); ctx.arc(fx.x - cam.x + vw/2, fx.y - cam.y + vh/2, 2.4*k+1, 0, 7); ctx.fill(); ctx.globalAlpha=1;
+      }
+    }
+
+    // 伤害数字
+    for(const n of this.numbers){
+      const k = clamp(n.life/n.max, 0, 1);
+      ctx.globalAlpha = k; ctx.fillStyle = n.color;
+      ctx.font = `${n.crit?700:600} ${Math.round((n.crit?20:15)*n.scale)}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 4;
+      ctx.fillText(n.text, n.x - cam.x + vw/2, n.y - cam.y + vh/2);
+      ctx.shadowBlur = 0; ctx.textAlign='left'; ctx.globalAlpha = 1;
+    }
+  }
+}

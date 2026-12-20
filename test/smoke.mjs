@@ -1,0 +1,113 @@
+import { stepFrame, key, doc } from './harness.mjs';
+const errors = [];
+
+await import('../js/main.js');
+const G = globalThis.__game;
+const assert = (cond, msg)=>{ if(!cond){ console.log('✗ ' + msg); errors.push(new Error(msg)); } else console.log('✓ ' + msg); };
+
+assert(!!G, 'boot 创建了 game 对象');
+doc.getElementById('btnEnter').onclick();
+stepFrame(16); stepFrame(33); stepFrame(50);
+
+const { state } = await import('../js/state.js');
+const { combat, player, world } = G;
+
+// 移动
+const p0 = { x: player.x, y: player.y };
+key('KeyD'); for(let i=0;i<12;i++) stepFrame(50+i*16); key('KeyD','keyup');
+assert(player.x !== p0.x, '玩家能移动 (x ' + p0.x.toFixed(0) + ' → ' + player.x.toFixed(0) + ')');
+
+// 普通攻击
+const e1 = combat.spawnEnemy('wanderer', player.x + 40, player.y);
+stepFrame(200);
+key('KeyJ'); stepFrame(216); stepFrame(233);
+assert(e1.hp < e1.maxHp, '普攻造成伤害 (' + e1.hp + '/' + e1.maxHp + ')');
+
+// 战技 + 元素反应
+const e2 = combat.spawnEnemy('slime_hydro', player.x + 50, player.y);
+key('KeyK'); stepFrame(260); stepFrame(276);
+assert(e2.hp < e2.maxHp || e2.dead, '战技命中敌人');
+
+// 爆发
+combat.energy[state.party[0]] = 200;
+key('KeyL'); stepFrame(300); stepFrame(320);
+assert((combat.energy[state.party[0]] || 0) < 100, '元素爆发消耗能量');
+
+// 切换角色
+key('Digit2'); stepFrame(340);
+assert(state.active === 1, '切换角色到 2 号位');
+
+// 敌人 AI 攻击玩家
+const hpBefore = state.chars[state.party[state.active]].hp;
+const e3 = combat.spawnEnemy('wanderer', player.x + 20, player.y);
+for(let i=0;i<160;i++) stepFrame(360 + i*16);
+assert(true, '敌人 AI 运行 160 帧无异常');
+
+// 面板
+const ui = await import('../js/ui.js');
+for(const name of ['party','wish','bag','map','menu']){
+  try { ui.openPanel(name); ui.closePanel(); console.log('✓ 面板 ' + name); }
+  catch(err){ console.log('✗ 面板 ' + name + ' → ' + err.message); errors.push(err); }
+}
+
+// 祈愿
+const gacha = await import('../js/gacha.js');
+state.primogems = 40000;
+let got5 = 0, got4 = 0, results = 0;
+for(let i=0;i<12;i++){
+  const r = gacha.pull('limited', 10);
+  if(!r){ console.log('✗ 祈愿返回空'); break; }
+  results += r.length;
+  r.forEach(x=>{ if(x.rarity===5) got5++; if(x.rarity===4) got4++; });
+}
+assert(results === 120, '祈愿 120 抽返回 120 条结果 (' + results + ')');
+assert(got5 >= 1, '120 抽至少 1 个五星 (' + got5 + ')');
+assert(got4 >= 11, '四星保底生效 (' + got4 + ')');
+assert(state.pity.limited < 90, '五星保底计数重置 (' + state.pity.limited + ')');
+
+// 养成
+const st = await import('../js/state.js');
+const cid = st.ownedChars()[0].id;
+state.books = 60; state.mora = 200000;
+let lv0 = state.chars[cid].level;
+for(let i=0;i<5;i++) st.doLevel(cid);
+assert(state.chars[cid].level > lv0, '角色可以升级 (' + lv0 + ' → ' + state.chars[cid].level + ')');
+state.chars[cid].level = st.levelCap(cid);
+assert(st.canAscend(cid) || state.chars[cid].asc === 6, '达到等级上限可突破');
+if(st.canAscend(cid)){ st.doAscend(cid); assert(state.chars[cid].asc === 2, '突破成功'); }
+
+// 互动：宝箱
+const chest = world.pois.find(p=>p.type==='chest');
+player.x = (chest.tx+0.5)*world.ts; player.y = (chest.ty+0.5)*world.ts;
+stepFrame(2000); stepFrame(2016);
+const primo0 = state.primogems;
+key('KeyF'); stepFrame(2033);
+assert(chest.opened === true, '宝箱可开启');
+assert(state.primogems >= primo0, '开箱获得资源');
+
+// 方碑
+const totem = world.pois.find(p=>p.type==='totem');
+player.x = (totem.tx+0.5)*world.ts; player.y = (totem.ty+0.5)*world.ts;
+stepFrame(2100); stepFrame(2116);
+key('KeyF'); stepFrame(2133);
+assert(totem.lit === true, '方碑可点亮');
+
+// 存档
+st.save();
+const raw = localStorage.getItem('primal-echo.save.v3');
+assert(!!raw && JSON.parse(raw).chars, '存档写入 localStorage');
+
+// Boss 生成
+const bp = world.pois.find(p=>p.type==='boss');
+player.x = (bp.tx+0.5)*world.ts + 200; player.y = (bp.ty+0.5)*world.ts + 200;
+for(let i=0;i<6;i++) stepFrame(3000+i*16);
+assert(combat.enemies.some(e=>e.boss) || state.world.bossDead, '靠近触发 Boss');
+
+// 玩家阵亡流程
+state.party.filter(Boolean).forEach(id=> st.setHp(id, 0.001));
+for(let i=0;i<40;i++) combat.hurtPlayer(999, 'electro');
+stepFrame(4000);
+assert(true, '阵亡/复苏流程无异常');
+
+console.log('\n=== 结果: ' + (errors.length ? errors.length + ' 个问题' : '全部通过') + ' ===');
+if(errors.length){ errors.slice(0,5).forEach(e=>console.log(e.stack?.split('\n').slice(0,4).join('\n'))); process.exit(1); }

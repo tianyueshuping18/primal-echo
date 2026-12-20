@@ -1,0 +1,354 @@
+// ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
+import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE } from './data.js';
+import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel,
+         ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
+         partyIds, hpOf, grant, awardText, wipe } from './state.js';
+import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
+import { el, $, fmt, clamp, toast, isTouch } from './util.js';
+
+let G = null;
+let currentPanel = null;
+
+export function initUI(game){
+  G = game;
+  document.body.classList.toggle('touch', isTouch);
+  const root = $('#overlayRoot');
+  root.addEventListener('click', e=>{
+    if(e.target.classList.contains('overlay')) closePanel();
+    const close = e.target.closest('[data-close]');
+    if(close) closePanel();
+  });
+  // 快捷动作按钮
+  $('#actions')?.addEventListener('click', e=>{
+    const b = e.target.closest('[data-act]');
+    if(!b) return;
+    const act = b.dataset.act;
+    if(act === 'attack') G.onAttack?.();
+    if(act === 'skill')  G.onSkill?.();
+    if(act === 'burst')  G.onBurst?.();
+    if(act === 'interact') G.onInteract?.();
+    if(act === 'party') openPanel('party');
+    if(act === 'wish')  openPanel('wish');
+    if(act === 'bag')   openPanel('bag');
+    if(act === 'map')   openPanel('map');
+    if(act === 'menu')  openPanel('menu');
+  });
+}
+
+export function isPanelOpen(){ return !!currentPanel; }
+export function closePanel(){
+  currentPanel = null;
+  $('#overlayRoot').innerHTML = '';
+}
+
+const col = e => ELEMENTS[e]?.color || '#9bc0ff';
+
+// ── HUD ─────────────────────────────────────────
+export function updateHUD(){
+  $('#primo').textContent = fmt(state.primogems);
+  $('#mora').textContent = fmt(state.mora);
+  $('#books').textContent = fmt(state.books);
+
+  // 队伍栏
+  const bar = $('#partyBar');
+  const active = state.active;
+  bar.innerHTML = '';
+  state.party.forEach((cid, i)=>{
+    if(!cid) return;
+    const def = CHAR_BY_ID[cid], cs = state.chars[cid], st = statsOf(cid);
+    const hp = hpOf(cid);
+    const en = clamp((G?.combat?.energy?.[cid] || 0) / def.burst.cost, 0, 1);
+    const row = el('div', 'pc' + (i===active?' on':''));
+    row.style.setProperty('--ec', col(def.elem));
+    row.innerHTML = `
+      <div class="ava">${def.name}</div>
+      <div class="meta">
+        <div class="nm"><span>${def.name}<i>Lv.${cs.level}</i></span><span class="key">${i+1}</span></div>
+        <div class="hp"><i style="width:${Math.round(hp*100)}%"></i></div>
+        <div class="en"><i style="width:${Math.round(en*100)}%"></i></div>
+      </div>`;
+    row.onclick = ()=> G.onSwitch?.(i);
+    bar.appendChild(row);
+  });
+
+  // 任务
+  const q = curQuest();
+  const qb = $('#questBar');
+  if(q){
+    const { cur, need } = questProgress();
+    qb.innerHTML = `<div class="qt">当前委托</div><div>${q.title} · ${q.text}</div>
+      <div class="mini" style="margin-top:2px">进度 ${cur}/${need}　奖励 ${awardText(q.reward)}</div>`;
+  } else {
+    qb.innerHTML = `<div class="qt">委托全部完成</div><div>风起之野暂时安宁。祈愿与探索仍可继续。</div>`;
+  }
+
+  // 技能冷却
+  const cid = activeId(), def = CHAR_BY_ID[cid];
+  const cd = G?.combat?.cd?.[cid+'_skill'] || 0;
+  const btn = $('#btnSkill');
+  if(btn){
+    const frac = cd > 0 ? cd / def.skill.cd : 0;
+    btn.style.setProperty('--p', frac.toFixed(3));
+    btn.classList.toggle('cooling', cd > 0);
+    btn.style.setProperty('--ec', col(def.elem));
+    btn.innerHTML = `<div class="cdv"></div><span class="cdn">${cd>0? Math.ceil(cd) : 'E'}</span>`;
+    btn.title = def.skill.name;
+  }
+  const bb = $('#btnBurst');
+  if(bb){
+    const en = G?.combat?.energy?.[cid] || 0;
+    const ready = en >= def.burst.cost;
+    bb.classList.toggle('ready', ready);
+    bb.innerHTML = `<span class="cdn">${ready ? 'Q' : Math.floor(en/def.burst.cost*100)+'%'}</span>`;
+    bb.title = def.burst.name;
+  }
+}
+
+// ── 面板 ─────────────────────────────────────────
+export function openPanel(name){
+  currentPanel = name;
+  const root = $('#overlayRoot');
+  const wrap = el('div','overlay');
+  const panel = el('div','panel');
+  wrap.appendChild(panel);
+  root.innerHTML = ''; root.appendChild(wrap);
+  const B = {
+    party: panelParty, wish: panelWish, bag: panelBag, map: panelMap, menu: panelMenu,
+  }[name];
+  if(B) B(panel);
+  panel.querySelectorAll('[data-close]').forEach(b=> b.onclick = closePanel);
+}
+
+function head(panel, title, sub){
+  const h = el('div','phead');
+  h.innerHTML = `<div><h2>${title}</h2><div class="sub" style="margin:0">${sub||''}</div></div>
+                 <div class="x" data-close>✕</div>`;
+  panel.appendChild(h);
+}
+
+// 角色
+function panelParty(panel){
+  head(panel, '队伍与养成', `原石 ${fmt(state.primogems)}　摩拉 ${fmt(state.mora)}　阅历 ${fmt(state.books)}`);
+  const wrap = el('div','grid cards');
+  for(const c of ownedChars().sort((a,b)=> b.rarity - a.rarity)){
+    const cs = state.chars[c.id], st = statsOf(c.id);
+    const card = el('div','card s'+c.rarity);
+    card.style.setProperty('--ec', col(c.elem));
+    const inParty = state.party.indexOf(c.id);
+    card.innerHTML = `
+      <div class="top">
+        <div class="avatar">${c.name}</div>
+        <div style="text-align:right">
+          <div class="stars">${'★'.repeat(c.rarity)}</div>
+          <div class="el">${c.title} · ${ELEMENTS[c.elem].name}</div>
+        </div>
+      </div>
+      <div class="nm">${c.name} <span class="lv">Lv.${cs.level}/${levelCap(c.id)}　C${cs.cons}</span></div>
+      <div class="stat"><span>攻击</span><b>${st.atk}</b></div>
+      <div class="stat"><span>生命</span><b>${st.hp}</b></div>
+      <div class="stat"><span>武器</span><b>${WEAPONS.find(w=>w.id===cs.weapon)?.name || '—'}</b></div>
+      <div class="chips">
+        <span class="tag">${c.skill.name}</span><span class="tag">${c.burst.name}</span>
+        <span class="tag">${inParty>=0 ? '队伍 '+(inParty+1)+'号位' : '待命'}</span>
+      </div>`;
+    const btns = el('div','row','');
+    btns.style.marginTop = '8px'; btns.style.gap='6px';
+    const lvBtn = el('button','btn ghost', `升级 ${levelUpCost(c.id).books}📖`);
+    lvBtn.style.padding='6px 10px'; lvBtn.style.fontSize='11px'; lvBtn.disabled = !canLevel(c.id);
+    lvBtn.onclick = ()=>{ if(doLevel(c.id)){ toast(`${c.name} 升至 Lv.${state.chars[c.id].level}`); panelParty(panel); updateHUD(); } };
+    const ascBtn = el('button','btn ghost', `突破 →${levelCap(c.id)+ (state.chars[c.id].asc<6?1:0)}★`);
+    ascBtn.style.padding='6px 10px'; ascBtn.style.fontSize='11px'; ascBtn.disabled = !canAscend(c.id);
+    ascBtn.onclick = ()=>{ if(doAscend(c.id)){ toast(`${c.name} 突破成功，等级上限 ${levelCap(c.id)}`); panelParty(panel); updateHUD(); } };
+    btns.append(lvBtn, ascBtn);
+    card.appendChild(btns);
+    // 编队
+    const prow = el('div','row'); prow.style.marginTop='6px'; prow.style.gap='4px';
+    for(let i=0;i<4;i++){
+      const b = el('button','btn ghost', inParty===i ? '★' : String(i+1));
+      b.style.cssText='padding:4px 8px;font-size:11px;min-width:28px';
+      b.onclick = ()=>{ setPartySlot(i, c.id); panelParty(panel); updateHUD(); };
+      prow.appendChild(b);
+    }
+    card.appendChild(prow);
+    wrap.appendChild(card);
+  }
+  panel.appendChild(wrap);
+}
+
+// 祈愿
+function panelWish(panel){
+  head(panel, '祈愿 · 万有一握', `每次 160 原石　当前原石 ${fmt(state.primogems)}`);
+  const tabs = el('div','tabs');
+  let cur = panel.dataset.banner || 'limited';
+  panel.dataset.banner = cur;
+  for(const key of ['limited','standard']){
+    const t = el('div','tab'+(cur===key?' on':''), BANNERS[key].name);
+    t.onclick = ()=>{ panel.dataset.banner = key; panelWishRefresh(panel); };
+    tabs.appendChild(t);
+  }
+  panel.appendChild(tabs);
+  const body = el('div');
+  panel.appendChild(body);
+  panelWishRefresh(panel, body);
+}
+function panelWishRefresh(panel, body){
+  const key = panel.dataset.banner;
+  const b = BANNERS[key];
+  const p = pityInfo();
+  if(body) panel._body = body;
+  const host = panel._body;
+  host.innerHTML = '';
+  const wrap = el('div','wishwrap');
+  const left = el('div');
+  const banner = el('div','banner');
+  banner.innerHTML = `
+    <div class="big">${b.name.split(' · ')[1] || b.name}</div>
+    <div class="mini" style="margin-top:6px">${b.desc}</div>
+    <div class="names">
+      ${b.five.map(id=>{ const c=CHAR_BY_ID[id]; return `<div class="mini-card"><span class="stars">★★★★★</span><br><b style="color:${col(c.elem)}">${c.name}</b> · ${c.title}</div>`; }).join('')}
+      ${b.four.slice(0,2).map(id=>{ const c=CHAR_BY_ID[id]; return `<div class="mini-card"><span class="stars">★★★★</span><br><b style="color:${col(c.elem)}">${c.name}</b> · ${c.title}</div>`; }).join('')}
+    </div>`;
+  left.appendChild(banner);
+  const right = el('div','wishbtns');
+  const b1 = el('button','wishbtn', `祈愿 ×1<b>${WISH_COST} 原石</b>`);
+  const b10 = el('button','wishbtn', `祈愿 ×10<b>${WISH_COST*10} 原石 · 保底四星</b>`);
+  b1.disabled = state.primogems < WISH_COST;
+  b10.disabled = state.primogems < WISH_COST*10;
+  b1.onclick = ()=> doWish(key, 1, panel);
+  b10.onclick = ()=> doWish(key, 10, panel);
+  const pity = el('div','pitybar');
+  pity.innerHTML = `五星保底：${key==='limited'?p.limited:p.standard}/90　${key==='limited' && p.guaranteed ? '<b>下次五星必定 UP</b>' : ''}<br>四星保底：${p.four}/10　累计祈愿 ${p.total}`;
+  right.append(b1, b10, pity);
+  wrap.append(left, right);
+  host.appendChild(wrap);
+}
+
+function doWish(bannerId, n, panel){
+  const res = pull(bannerId, n);
+  if(!res) return;
+  showResults(res, ()=>{ closePanel(); openPanel('wish'); updateHUD(); });
+  updateHUD();
+}
+
+export function showResults(results, done){
+  const wrap = el('div','result');
+  const inner = el('div','result-inner');
+  results.sort((a,b)=> b.rarity - a.rarity).forEach((r, i)=>{
+    const c = el('div', 'rcard s'+r.rarity);
+    c.style.animationDelay = (i*0.055)+'s';
+    const starCol = r.rarity===5 ? '#ffc45a' : r.rarity===4 ? '#b98cff' : '#9fb3d1';
+    c.innerHTML = `
+      <div class="ic" style="color:${r.rarity>=4?starCol:'#9fb3d1'}">${r.kind==='char' ? '❖' : '⚔'}</div>
+      <div class="n" style="color:${r.rarity===5?'#ffe0a3':r.rarity===4?'#e2d3ff':'#e6eefb'}">${r.name}</div>
+      <div class="t">${'★'.repeat(r.rarity)}</div>
+      <div class="t">${r.isNew ? 'NEW!' : r.kind==='char' ? '命座 +1' : '精炼素材 +'+r.refund+'💎'}</div>`;
+    inner.appendChild(c);
+  });
+  const btn = el('button','btn','确定');
+  btn.style.cssText = 'position:absolute;bottom:26px;left:50%;transform:translateX(-50%);padding:12px 44px';
+  btn.onclick = ()=>{ wrap.remove(); done?.(); };
+  wrap.appendChild(inner); wrap.appendChild(btn);
+  wrap.onclick = e=>{ if(e.target === wrap){ wrap.remove(); done?.(); } };
+  document.getElementById('app').appendChild(wrap);
+}
+
+// 背包
+function panelBag(panel){
+  head(panel, '行囊', `星辉 ${fmt(state.stella)}`);
+  const box = el('div','grid');
+  const res = el('div','card');
+  res.innerHTML = `
+    <div class="nm">资源</div>
+    <div class="stat"><span>💎 原石</span><b>${fmt(state.primogems)}</b></div>
+    <div class="stat"><span>🪙 摩拉</span><b>${fmt(state.mora)}</b></div>
+    <div class="stat"><span>📖 冒险阅历</span><b>${fmt(state.books)}</b></div>
+    <div class="stat"><span>✦ 星辉</span><b>${fmt(state.stella)}</b></div>
+    <div class="stat"><span>击败敌人</span><b>${state.stats.kills}</b></div>
+    <div class="stat"><span>开启宝箱</span><b>${state.stats.chests}</b></div>
+    <div class="stat"><span>祈愿次数</span><b>${state.stats.wishes}</b></div>`;
+  box.appendChild(res);
+  const w = el('div','card');
+  w.innerHTML = `<div class="nm">武器库</div>
+    ${WEAPONS.map(wp=>`<div class="stat"><span>${wp.name} <span class="stars">${'★'.repeat(wp.rarity)}</span></span>
+      <b>${Math.round(wp.atk*100)}%</b></div>`).join('')}
+    <div class="mini" style="margin-top:6px">重复武器自动转化为原石回馈。</div>`;
+  box.appendChild(w);
+  panel.appendChild(box);
+  // 装备武器
+  const eq = el('div','card'); eq.style.marginTop='10px';
+  eq.innerHTML = `<div class="nm">武器装配</div>`;
+  for(const c of ownedChars()){
+    const row = el('div','row spread'); row.style.margin='6px 0';
+    row.innerHTML = `<span class="mini">${c.name}</span>`;
+    const sel = document.createElement('select');
+    sel.style.cssText='background:#0d1a2c;color:#dbe7f8;border:1px solid rgba(140,180,235,.25);border-radius:8px;padding:4px 8px;font-size:11px';
+    sel.innerHTML = `<option value="">— 无 —</option>` + WEAPONS.map(wp=>`<option value="${wp.id}" ${state.chars[c.id].weapon===wp.id?'selected':''}>${wp.name} (${'★'.repeat(wp.rarity)})</option>`).join('');
+    sel.onchange = ()=>{ equipWeapon(c.id, sel.value || null); toast('已更换武器'); };
+    row.appendChild(sel);
+    eq.appendChild(row);
+  }
+  panel.appendChild(eq);
+}
+
+// 地图
+function panelMap(panel){
+  head(panel, '地图 · 风起之野', '点击传送锚点可快速移动');
+  const c = document.createElement('canvas');
+  c.width = 520; c.height = 520;
+  c.style.cssText = 'width:100%;max-width:520px;border-radius:14px;border:1px solid rgba(140,180,235,.2);display:block;margin:0 auto';
+  const ctx = c.getContext('2d');
+  const size = 520;
+  G.world.drawMinimap(ctx, G.player, size);
+  panel.appendChild(c);
+
+  const legend = el('div','chips');
+  legend.innerHTML = `<span class="tag">🟡 宝箱</span><span class="tag">🔵 传送锚点</span>
+    <span class="tag">🟣 深渊之眼</span><span class="tag">⚪ 元素方碑</span>`;
+  panel.appendChild(legend);
+
+  const wps = G.world.pois.filter(p=>p.type==='waypoint');
+  const list = el('div','grid'); list.style.marginTop='10px';
+  for(const wp of wps){
+    const b = el('button','btn ghost', `⇢ ${wp.name}`);
+    b.onclick = ()=>{ G.teleport?.(wp); closePanel(); toast('已传送至 '+wp.name); };
+    list.appendChild(b);
+  }
+  panel.appendChild(list);
+}
+
+// 菜单
+function panelMenu(panel){
+  head(panel, '设置', '原初回响 · v1.0');
+  const box = el('div','grid');
+  box.innerHTML = `
+    <div class="card">
+      <div class="nm">操作</div>
+      <div class="mini" style="line-height:1.9">
+        移动：WASD / 方向键 / 左下摇杆<br>
+        普通攻击：J 或 点击画面<br>
+        元素战技：K / E　元素爆发：L / Q<br>
+        切换角色：1 / 2 / 3 / 4　互动：F<br>
+        冲刺：Shift / 空格　面板：C 队伍 · G 祈愿 · B 行囊 · M 地图
+      </div>
+    </div>
+    <div class="card">
+      <div class="nm">存档</div>
+      <div class="mini">自动保存于本机浏览器。</div>
+    </div>`;
+  panel.appendChild(box);
+  const row = el('div','row'); row.style.marginTop='12px'; row.style.gap='10px';
+  const saveBtn = el('button','btn ghost','立即保存');
+  saveBtn.onclick = ()=>{ save(); toast('已保存'); };
+  const reset = el('button','btn ghost','清除存档并重开');
+  reset.onclick = ()=>{
+    if(confirm('确定清除全部进度？')){
+      wipe(); location.reload();
+    }
+  };
+  row.append(saveBtn, reset);
+  panel.appendChild(row);
+}
+
+export function refreshIfOpen(){
+  if(currentPanel) openPanel(currentPanel);
+}
