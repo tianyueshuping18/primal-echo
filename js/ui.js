@@ -61,6 +61,8 @@ export function updateHUD(){
   $('#primo').textContent = fmt(state.primogems);
   $('#mora').textContent = fmt(state.mora);
   $('#books').textContent = fmt(state.books);
+  const ac = $('#achCount');
+  if(ac){ ac.textContent = Object.keys(state.ach || {}).length + '/' + ACHIEVEMENTS.length; }
 
   // 队伍栏：结构不变就不重建 DOM（避免每 120ms 重建 33 张 img）
   const bar = $('#partyBar');
@@ -1044,7 +1046,8 @@ function panelCodex(panel){
             <b>${known ? '×' + r.mult : '未发现'}</b></div>`;
         }).join('');
       const n = Object.keys(state.reactionsSeen).length;
-      return rows + `<div class="mini" style="margin-top:8px;color:#8fa6c6">已发现 ${n} 种反应，首次触发各奖励 💎20</div>`;
+      return rows + `<div class="mini" style="margin-top:8px;color:#8fa6c6">已发现 ${n} 种反应，首次触发各奖励 💎20</div>
+        <button class="btn" id="btnPractice" style="margin-top:10px">召唤练习假人（火 / 水）</button>`;
     },
   };
   let cur = '敌人';
@@ -1059,4 +1062,10 @@ function panelCodex(panel){
   panel.appendChild(tabs);
   panel.appendChild(body);
   render();
+  panel.addEventListener('click', (e)=>{
+    if(e.target && e.target.id === 'btnPractice'){
+      closePanel();
+      G?.spawnPractice?.();
+    }
+  });
 }
