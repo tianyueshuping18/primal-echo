@@ -1,4 +1,5 @@
 // ── 原初回响 · 静态数据 ─────────────────────────────────────────────
+export const APP_VERSION = 'v9.4';
 export const ELEMENTS = {
   pyro:   { name:'火', color:'#ff7a4d', glow:'rgba(255,122,77,.5)' },
   hydro:  { name:'水', color:'#4dbcff', glow:'rgba(77,188,255,.5)' },

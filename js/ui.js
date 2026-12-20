@@ -1,5 +1,5 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
-import { CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, CHEST_TABLE, ENEMIES, REACTIONS } from './data.js';
+import { CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, CHEST_TABLE, ENEMIES, REACTIONS, APP_VERSION } from './data.js';
 import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP, titleOf, reviveAll, buyRevive, REVIVE_COST, useHealFood, buyHealFood, HEAL_COST, useGuardFood, buyGuardFood, GUARD_COST,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
@@ -478,7 +478,7 @@ function panelMap(panel){
 function panelMenu(panel){
   const mins = Math.floor((state.stats.playtime || 0) / 60);
   const ngTxt = state.ng ? `　·　${state.ng + 1} 周目` : '';
-  head(panel, '设置', `原初回响 · v8.5　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name}${ngTxt} · 游玩 ${mins} 分钟`);
+  head(panel, '设置', `原初回响 · ${APP_VERSION}　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name}${ngTxt} · 游玩 ${mins} 分钟`);
   const box = el('div','grid');
   box.innerHTML = `
     <div class="card">
@@ -558,7 +558,7 @@ function panelMenu(panel){
     let info3d = null;
     try{ info3d = G?.get3dInfo?.() || null; }catch(e){}
     const payload = {
-      版本: 'v9.1',
+      版本: APP_VERSION,
       时间: new Date().toISOString(),
       章节: state.chapter, 周目: state.ng + 1, 称号: titleOf(),
       进度: Object.fromEntries(Object.entries(state.chains || {}).map(([k,v])=>[k, v.index])),
