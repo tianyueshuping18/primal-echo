@@ -25,6 +25,7 @@ check(!doc.getElementById('createScreen').classList.contains('hidden'), '开局�
 state.profile = Object.assign({}, state.profile, { gender:'m' });
 doc.getElementById('nameInput').value = '林隐';
 doc.getElementById('btnCreate').onclick();
+doc.getElementById('tipsOk')?.onclick?.();
 frame(3);
 check(state.profile.name === '林隐' && state.profile.gender === 'm',
   '创建：名字与性别被记录', `${state.profile.name}/${state.profile.gender}`);

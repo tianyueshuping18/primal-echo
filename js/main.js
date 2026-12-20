@@ -733,11 +733,17 @@ function interact(){
 
 // ── 循环 ─────────────────────────────────────────
 let last = performance.now();
+function inputBlocked(){
+  const tp = document.getElementById('tips');
+  if(tp && !tp.classList.contains('hidden')) return true;
+  return false;
+}
+
 function loop(now){
   if(!window.__game.firstFrameAt){ window.__game.firstFrameAt = Math.round(now); hideBoot(); }
   const dt = clamp((now - last)/1000, 0, 0.05);
   last = now;
-  if(started && !isPanelOpen()) update(dt, now/1000);
+  if(started && !isPanelOpen() && !inputBlocked()) update(dt, now/1000);
   else if(started) update(0, now/1000);
   render(now/1000);
   requestAnimationFrame(loop);

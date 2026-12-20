@@ -18,6 +18,7 @@ doc.getElementById('btnEnter').onclick();
 S.state.profile = Object.assign({}, S.state.profile, { gender:'f' });
 doc.getElementById('nameInput').value = '首领测试';
 doc.getElementById('btnCreate').onclick();
+doc.getElementById('tipsOk')?.onclick?.();
 frame(3);
 
 const elements = new Set();

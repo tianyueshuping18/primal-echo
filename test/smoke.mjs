@@ -12,6 +12,7 @@ const { state: st0 } = await import('../js/state.js');
 st0.profile = Object.assign({}, st0.profile, { gender:'f' });
 doc.getElementById('nameInput').value = '测试者';
 doc.getElementById('btnCreate').onclick();
+doc.getElementById('tipsOk')?.onclick?.();
 stepFrame(16); stepFrame(33); stepFrame(50);
 
 const { state } = await import('../js/state.js');

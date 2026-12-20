@@ -16,6 +16,7 @@ doc.getElementById('btnEnter').onclick();
 S.state.profile = Object.assign({}, S.state.profile, { gender:'f' });
 doc.getElementById('nameInput').value = '平衡';
 doc.getElementById('btnCreate').onclick();
+doc.getElementById('tipsOk')?.onclick?.();
 frame(5);
 await import('../js/ui.js').then(m=> m.closePanel?.());
 

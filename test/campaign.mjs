@@ -22,6 +22,7 @@ doc.getElementById('btnEnter').onclick();
 S.state.profile = Object.assign({}, S.state.profile, { gender:'f' });
 doc.getElementById('nameInput').value = '验收员';
 doc.getElementById('btnCreate').onclick();
+doc.getElementById('tipsOk')?.onclick?.();
 frame(3);
 
 const player = G.player;
