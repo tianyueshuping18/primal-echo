@@ -4,7 +4,7 @@ import { Combat } from './combat.js';
 import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE, WEAPONS } from './data.js';
 import { CHAPTERS } from './chapters.js';
 import { sfx, unlockAudio, setAmbient } from './audio.js';
-import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant,
+import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant, titleOf,
          hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync,
          resonance, resonanceBonus, addWeapon } from './state.js';
 import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults, showDialogue, dialogueOpen } from './ui.js';
@@ -351,7 +351,7 @@ function showEnding(){
   w.innerHTML = `
     <div>
       <div class="etitle">风 还 在</div>
-      <div class="esub">P R I M A L &nbsp; E C H O &nbsp;·&nbsp; 全 剧 终</div>
+      <div class="esub">P R I M A L &nbsp; E C H O &nbsp;·&nbsp; 全 剧 终 &nbsp;·&nbsp; ${titleOf()}</div>
       <div class="elines">
         十座碑，十颗钉子。<br>
         你把它们一颗颗钉回去，风就没有停。<br>

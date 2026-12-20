@@ -90,7 +90,7 @@ export class Combat {
     if(b){
       b.pattern = 0; b.patternT = 1.4; b.charging = 0;
       if(cfg){
-        if(cfg.name) b.name = cfg.name;
+        if(cfg.name) b.name = cfg.name + ((state.ng || 0) > 0 ? ' · 回响' : '');
         if(cfg.elem) b.elem = cfg.elem;
         if(ELEMENTS[cfg.elem]) b.color = ELEMENTS[cfg.elem].color;
         const ch = chapterOverride || this.world.chapter || 1;
@@ -228,7 +228,7 @@ export class Combat {
     for(let i=0;i<8;i++) this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:rnd(140,-140), vy:rnd(-40,-160), life:0.7, max:0.7, color:d.color });
     const ngBonus = 1 + 0.5 * (state.ng || 0);
     grant({ mora: Math.round(d.mora * ngBonus), books: e.boss ? 6 : (chance(0.22) ? 1 : 0) });
-    if(e.boss) state.materials.crystal = (state.materials.crystal || 0) + 5;
+    if(e.boss) state.materials.crystal = (state.materials.crystal || 0) + 5 + 2 * (state.ng || 0);
     else if(chance(0.08)) state.materials.crystal = (state.materials.crystal || 0) + 1;
     state.stats.kills++;
     addAffinity(activeId(), 1);
