@@ -4,7 +4,9 @@ import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLeve
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
-import { NPCS, ACT_NAMES } from './story.js';
+import { NPCS as NPCS1, ACT_NAMES as ACT1 } from './story.js';
+import { NPCS as NPCS2, ACT_NAMES as ACT2 } from './story2.js';
+const NPCS = Object.assign({}, NPCS1, NPCS2);
 import { sfx, setAudio, audioOn } from './audio.js';
 import { el, $, fmt, clamp, toast, isTouch } from './util.js';
 
@@ -44,6 +46,9 @@ export function closePanel(){
 }
 
 const col = e => ELEMENTS[e]?.color || '#9bc0ff';
+const portrait = (id, name, cls='') =>
+  `<img class="pt ${cls}" src="assets/portraits/${id}.svg" alt="${name}" loading="lazy"
+        onerror="this.style.display='none';this.parentNode.classList.add('noimg')">`;
 
 // ── HUD ─────────────────────────────────────────
 export function updateHUD(){
@@ -63,7 +68,7 @@ export function updateHUD(){
     const row = el('div', 'pc' + (i===active?' on':''));
     row.style.setProperty('--ec', col(def.elem));
     row.innerHTML = `
-      <div class="ava">${def.name}</div>
+      <div class="ava">${portrait(cid, def.name)}<span class="ini">${def.name}</span></div>
       <div class="meta">
         <div class="nm"><span>${def.name}<i>Lv.${cs.level}</i></span><span class="key">${i+1}</span></div>
         <div class="hp"><i style="width:${Math.round(hp*100)}%"></i></div>
@@ -151,7 +156,7 @@ function panelParty(panel){
     const inParty = state.party.indexOf(c.id);
     card.innerHTML = `
       <div class="top">
-        <div class="avatar">${c.name}</div>
+        <div class="avatar">${portrait(c.id, c.name)}<span class="ini">${c.name}</span></div>
         <div style="text-align:right">
           <div class="stars">${'★'.repeat(c.rarity)}</div>
           <div class="el">${c.title} · ${ELEMENTS[c.elem].name}</div>
@@ -270,7 +275,9 @@ export function showResults(results, done){
     c.style.animationDelay = (i*0.055)+'s';
     const starCol = r.rarity===5 ? '#ffc45a' : r.rarity===4 ? '#b98cff' : '#9fb3d1';
     c.innerHTML = `
-      <div class="ic" style="color:${r.rarity>=4?starCol:'#9fb3d1'}">${r.kind==='char' ? '❖' : '⚔'}</div>
+      <div class="ic" style="color:${r.rarity>=4?starCol:'#9fb3d1'}">${r.kind==='char'
+        ? portrait(r.id, r.name, 'rpt')
+        : (r.rarity>=4 ? '⚔' : '⚔')}</div>
       <div class="n" style="color:${r.rarity===5?'#ffe0a3':r.rarity===4?'#e2d3ff':'#e6eefb'}">${r.name}</div>
       <div class="t">${'★'.repeat(r.rarity)}</div>
       <div class="t">${r.isNew ? 'NEW!' : r.kind==='char' ? '命座 +1' : '精炼素材 +'+r.refund+'💎'}</div>`;
@@ -445,11 +452,14 @@ export function showDialogue(lines, onDone){
 
   const render = ()=>{
     const line = lines[i];
-    const npc = NPCS[line.who] || { name: line.who, title:'', color:'#e8c887' };
+    const isPlayer = line.who === 'player';
+    const npc = isPlayer
+      ? { name: state.profile?.name || '回响者', title:'回响者', color:'#e8c887' }
+      : (NPCS[line.who] || { name: line.who, title:'', color:'#e8c887' });
     whoEl.textContent = npc.name;
     titleEl.textContent = npc.title || '';
     box.style.setProperty('--nc', npc.color || '#e8c887');
-    full = line.text;
+    full = String(line.text).replace(/\{name\}/g, state.profile?.name || '回响者');
     textEl.textContent = '';
     typing = true;
     let n = 0;

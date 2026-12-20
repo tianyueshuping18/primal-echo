@@ -390,14 +390,20 @@ function update(dt, t){
 
   // Boss 触发
   const bp = world.pois.find(p=>p.type==='boss');
+  const bossQuest = curQuest()?.goal.type === 'boss';
   if(bp && !state.world.bossDead && !bossSpawned){
     const bx = (bp.tx+0.5)*world.ts, by = (bp.ty+0.5)*world.ts;
-    if(Math.hypot(bx-player.x, by-player.y) < 460){
+    if(bossQuest && Math.hypot(bx-player.x, by-player.y) < 300){
       bossSpawned = true;
       combat.spawnBoss(bp);
       sfx.boss();
       showDialogue(state.chapter === 2 ? D2.bossIntro : D1.bossIntro);
     }
+  }
+  if(bp && !state.world.bossDead && !bossQuest && !state.flags.bossHint &&
+     Math.hypot((bp.tx+0.5)*world.ts-player.x, (bp.ty+0.5)*world.ts-player.y) < 300){
+    state.flags.bossHint = true; save();
+    toast('裂界的气息压得人说不出话——先把方碑点亮', 3000);
   }
   if(bp && !state.world.bossDead && !combat.enemies.some(e=>e.boss)){
     const bx = (bp.tx+0.5)*world.ts, by = (bp.ty+0.5)*world.ts;
@@ -529,56 +535,77 @@ function drawWeapon(ctx, weapon, c, t){
   ctx.restore();
 }
 
+function drawHeroGfx(c, o){
+  const { x, y, def, look, gender='f', face=0, bob=0, t=0, withWeapon=true, scale=1 } = o;
+  const elemCol = ELEMENTS[def.elem].color;
+  c.save();
+  c.translate(x, y);
+  if(scale !== 1) c.scale(scale, scale);
+
+  // 影子
+  c.fillStyle = 'rgba(0,0,0,.34)';
+  c.beginPath(); c.ellipse(0, 13, 14, 5.4, 0, 0, 7); c.fill();
+
+  // 元素光环
+  const g = c.createRadialGradient(0,-4,2,0,-4,36);
+  g.addColorStop(0, ELEMENTS[def.elem].glow); g.addColorStop(1,'rgba(0,0,0,0)');
+  c.globalAlpha = .5; c.fillStyle = g;
+  c.beginPath(); c.arc(0,-4,36,0,7); c.fill(); c.globalAlpha = 1;
+
+  // 披风 / 肩甲
+  c.fillStyle = look.cloth;
+  if(gender === 'm'){
+    c.beginPath(); c.moveTo(-9,-4+bob*0.3); c.lineTo(0,17+bob*0.3); c.lineTo(9,-4+bob*0.3); c.closePath(); c.fill();
+    c.fillStyle = look.trim; c.globalAlpha = .35;
+    c.beginPath(); c.roundRect(-10,-6+bob*0.3, 20, 6, 3); c.fill(); c.globalAlpha = 1;
+  } else {
+    c.beginPath(); c.moveTo(-8, -3+bob*0.3); c.lineTo(-2, 18+bob*0.3); c.lineTo(2, 18+bob*0.3); c.lineTo(8, -3+bob*0.3);
+    c.closePath(); c.fill();
+  }
+  // 身体
+  c.fillStyle = look.trim; c.globalAlpha=.22;
+  c.beginPath(); c.roundRect(gender==='m'?-7:-6.2, -6+bob*0.3, gender==='m'?14:12.4, 17, 5); c.fill(); c.globalAlpha=1;
+  // 头
+  c.fillStyle = '#f7e6cd';
+  c.beginPath(); c.arc(0, -13+bob, 7.2, 0, 7); c.fill();
+  // 头发（性别差异）
+  c.fillStyle = look.hair;
+  c.beginPath(); c.arc(0, -15.5+bob, 7.6, Math.PI*1.02, Math.PI*1.98); c.fill();
+  if(gender === 'f'){
+    c.beginPath(); c.ellipse(-6.6, -10+bob, 2.4, 5.6, .32, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(6.6, -10+bob, 2.4, 5.6, -.32, 0, 7); c.fill();
+    c.beginPath(); c.moveTo(-7.4,-14+bob); c.quadraticCurveTo(0,-24+bob, 7.4,-14+bob); c.closePath(); c.fill();
+  } else {
+    c.beginPath(); c.ellipse(-5.6, -13.4+bob, 2.2, 3.4, .3, 0, 7); c.fill();
+    c.beginPath(); c.ellipse(5.6, -13.4+bob, 2.2, 3.4, -.3, 0, 7); c.fill();
+  }
+  // 眼睛
+  const ex = Math.cos(face)*1.6, ey = Math.sin(face)*1.2;
+  c.fillStyle = '#2a2233';
+  c.beginPath(); c.arc(-2.4+ex, -12+ey+bob, 1.1, 0, 7); c.arc(2.4+ex, -12+ey+bob, 1.1, 0, 7); c.fill();
+  // 武器
+  if(withWeapon) drawWeapon(c, def.weapon, elemCol, t);
+  c.restore();
+}
+
 function drawPlayer(t){
   const x = player.x - cam.x + W/2, y = player.y - cam.y + H/2;
   const def = activeDef();
   const look = LOOK[def.id] || { hair:'#e8c887', cloth:'#1b2a3d', trim:'#ffffff' };
-  const c = ELEMENTS[def.elem].color;
+  const gender = state.profile?.gender === 'm' ? 'm' : 'f';
   const bob = player.moving ? Math.sin(player.anim)*2.4 : Math.sin(t*2)*1.2;
-  ctx.save();
-  ctx.translate(x, y);
 
-  // 残影
+  // 闪避残影
   for(const g of ghosts){
     const a = clamp(g.life/g.max, 0, 1);
-    ctx.globalAlpha = a*0.35;
+    ctx.globalAlpha = a*0.32;
     ctx.fillStyle = ELEMENTS[def.elem].color;
     ctx.beginPath(); ctx.ellipse(g.x - cam.x + W/2, g.y - cam.y + H/2 - 4, 8, 13, 0, 0, 7); ctx.fill();
     ctx.globalAlpha = 1;
   }
 
-  // 影子
-  ctx.fillStyle = 'rgba(0,0,0,.34)';
-  ctx.beginPath(); ctx.ellipse(0, 13, 14, 5.4, 0, 0, 7); ctx.fill();
+  drawHeroGfx(ctx, { x, y, def, look, gender, face: player.face, bob, t });
 
-  // 元素光环
-  const g = ctx.createRadialGradient(0,-4,2,0,-4,36);
-  g.addColorStop(0, ELEMENTS[def.elem].glow); g.addColorStop(1,'rgba(0,0,0,0)');
-  ctx.globalAlpha = .5; ctx.fillStyle = g;
-  ctx.beginPath(); ctx.arc(0,-4,36,0,7); ctx.fill(); ctx.globalAlpha = 1;
-
-  // 披风
-  ctx.fillStyle = look.cloth;
-  ctx.beginPath(); ctx.moveTo(-8, -3+bob*0.3); ctx.lineTo(0, 16+bob*0.3); ctx.lineTo(8, -3+bob*0.3); ctx.closePath(); ctx.fill();
-  // 身体
-  ctx.fillStyle = look.trim; ctx.globalAlpha=.22;
-  ctx.beginPath(); ctx.roundRect(-6.5, -6+bob*0.3, 13, 17, 5); ctx.fill(); ctx.globalAlpha=1;
-  // 头
-  ctx.fillStyle = '#f7e6cd';
-  ctx.beginPath(); ctx.arc(0, -13+bob, 7.2, 0, 7); ctx.fill();
-  // 头发
-  ctx.fillStyle = look.hair;
-  ctx.beginPath(); ctx.arc(0, -15.5+bob, 7.6, Math.PI*1.02, Math.PI*1.98); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(-6.4, -11+bob, 2.6, 4.4, .35, 0, 7); ctx.fill();
-  // 眼睛（朝向）
-  const ex = Math.cos(player.face)*1.6, ey = Math.sin(player.face)*1.2;
-  ctx.fillStyle = '#2a2233';
-  ctx.beginPath(); ctx.arc(-2.4+ex, -12+ey+bob, 1.1, 0, 7); ctx.arc(2.4+ex, -12+ey+bob, 1.1, 0, 7); ctx.fill();
-  // 武器
-  drawWeapon(ctx, def.weapon, c, t);
-  ctx.restore();
-
-  // 玩家血条
   const hp = hpOf(activeId());
   if(hp < 1){
     const w = 64;
@@ -612,12 +639,67 @@ function drawVignette(t){
 
 // ── 标题 ─────────────────────────────────────────
 const title = document.getElementById('titleScreen');
-document.getElementById('btnEnter').onclick = ()=>{
-  unlockAudio(); sfx.chest();
+const createScreen = document.getElementById('createScreen');
+const PLAYER_LOOK = { hair:'#ffd9a8', cloth:'#243b5a', trim:'#ffe9c8' };
+const PLAYER_DEF = { name:'回响者', elem:'anemo', weapon:'单手剑' };
+let previewTimer = null;
+
+function startGame(){
   title.classList.add('hidden');
+  createScreen.classList.add('hidden');
+  if(previewTimer){ clearInterval(previewTimer); previewTimer = null; }
   started = true;
   last = performance.now();
   updateHUD();
+}
+
+function paintPreview(){
+  const cv = document.getElementById('avatarPreview');
+  if(!cv) return;
+  const c = cv.getContext('2d');
+  const g = state.profile?.gender === 'm' ? 'm' : 'f';
+  c.clearRect(0,0,cv.width,cv.height);
+  const bg = c.createRadialGradient(cv.width/2, cv.height*0.55, 8, cv.width/2, cv.height*0.55, cv.width*0.62);
+  bg.addColorStop(0,'rgba(90,130,190,.22)'); bg.addColorStop(1,'rgba(0,0,0,0)');
+  c.fillStyle = bg; c.fillRect(0,0,cv.width,cv.height);
+  drawHeroGfx(c, { x: cv.width/2, y: cv.height*0.62, def: PLAYER_DEF, look: PLAYER_LOOK, gender: g,
+                   face: 0, bob: Math.sin(Date.now()/520)*1.6, t: Date.now()/1000, scale: 1.9 });
+}
+
+function showCreate(){
+  createScreen.classList.remove('hidden');
+  const pick = document.getElementById('genderPick');
+  [...pick.children].forEach(el => {
+    el.classList.toggle('on', el.dataset.g === (state.profile?.gender || 'f'));
+    el.onclick = ()=>{
+      state.profile = state.profile || {};
+      state.profile.gender = el.dataset.g;
+      [...pick.children].forEach(x => x.classList.toggle('on', x === el));
+      paintPreview(); sfx.ui();
+    };
+  });
+  const input = document.getElementById('nameInput');
+  input.value = state.profile?.name && state.profile.name !== '回响者' ? state.profile.name : '';
+  input.oninput = ()=> paintPreview();
+  paintPreview();
+  if(previewTimer) clearInterval(previewTimer);
+  previewTimer = setInterval(paintPreview, 90);
+  document.getElementById('btnCreate').onclick = ()=>{
+    const raw = (input.value || '').trim().slice(0, 8);
+    state.profile = { name: raw || '回响者', gender: state.profile?.gender || 'f' };
+    state.flags = state.flags || {};
+    state.flags.created = true;
+    save();
+    sfx.levelup();
+    startGame();
+    setTimeout(()=>toast(`欢迎，${state.profile.name}。`, 2600), 500);
+  };
+}
+
+document.getElementById('btnEnter').onclick = ()=>{
+  unlockAudio(); sfx.chest();
+  if(!state.flags?.created){ title.classList.add('hidden'); showCreate(); return; }
+  startGame();
 };
 document.getElementById('btnReset').onclick = ()=>{
   if(confirm('清除全部进度并重新开始？')){

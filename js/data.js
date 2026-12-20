@@ -14,7 +14,7 @@ export const ELEMENTS = {
 export const CHARS = [
   { id:'lin',  name:'凛', title:'熔星', rarity:5, elem:'pyro',   weapon:'双手剑', baseHP:1180, baseATK:88, baseDEF:56,
     skill:{ name:'烈焰斩', cd:6.5, mult:2.35, radius:92, type:'aoe', gain:16, desc:'横扫周身，附加火元素并击退。' },
-    burst:{ name:'炽炎领域', cost:60, mult:3.4, radius:128, type:'field', dur:6, tick:1.3, desc:'展开燃烧领域，持续造成火元素伤害。' } },
+    burst:{ name:'炽炎领域', cost:60, mult:3.4, radius:128, type:'field', dur:6, tick:1.0, desc:'展开燃烧领域，持续造成火元素伤害。' } },
   { id:'lan',  name:'澜', title:'潮语', rarity:5, elem:'hydro',  weapon:'法器', baseHP:1060, baseATK:82, baseDEF:52,
     skill:{ name:'潮汐环', cd:7, mult:1.9, radius:110, type:'aoe', gain:18, desc:'水环扩散，潮湿所有触及的敌人。' },
     burst:{ name:'深海咏叹', cost:64, mult:2.6, radius:120, type:'heal', heal:0.42, desc:'潮声治愈全队，并造成水元素伤害。' } },
@@ -38,7 +38,7 @@ export const CHARS = [
     burst:{ name:'萤火燎原', cost:56, mult:3.0, radius:116, type:'aoe', desc:'萤火成焰，灼烧大片区域。' } },
   { id:'chi',  name:'赤羽', title:'灼羽', rarity:5, elem:'pyro',   weapon:'长柄', baseHP:1140, baseATK:95, baseDEF:50,
     skill:{ name:'焚羽突', cd:6, mult:2.2, radius:88, type:'dash', gain:16, desc:'化羽突进，路径点燃。' },
-    burst:{ name:'涅槃之翼', cost:62, mult:4.0, radius:126, type:'multi', hits:5, desc:'五段火羽坠击，末段爆炸。' } },
+    burst:{ name:'涅槃之翼', cost:62, mult:3.4, radius:126, type:'multi', hits:5, desc:'五段火羽坠击，末段爆炸。' } },
   { id:'mu',   name:'沐雨', title:'听雨', rarity:4, elem:'hydro',  weapon:'单手剑', baseHP:1080, baseATK:70, baseDEF:58,
     skill:{ name:'润物', cd:7.5, mult:1.2, radius:100, type:'heal', heal:0.28, gain:17, desc:'细雨润物，治疗全队。' },
     burst:{ name:'听雨落', cost:60, mult:2.0, radius:122, type:'heal', heal:0.46, desc:'雨幕落下，持续治疗并附加潮湿。' } },
@@ -71,7 +71,7 @@ export const ENEMIES = {
   shaman:      { name:'深渊祭司',   elem:'electro',hp:300, atk:22, r:19, speed:44, ranged:true,  exp:46, mora:52, color:'#8a6ad8' },
   hound:       { name:'深渊猎犬', elem:'none', hp:200, atk:22, r:16, speed:118, melee:true,  exp:30, mora:28, color:'#7a5cff' },
   golem:       { name:'岩盔傀儡', elem:'geo',  hp:520, atk:30, r:24, speed:38, melee:true,  exp:64, mora:80, color:'#c8a56a' },
-  boss:        { name:'深渊之眼 · 阿比斯', elem:'electro', hp:4200, atk:38, r:44, speed:44, melee:true, boss:true, exp:520, mora:800, color:'#7b5cff' },
+  boss:        { name:'深渊之眼 · 阿比斯', elem:'electro', hp:26000, atk:350, r:44, speed:44, melee:true, boss:true, exp:520, mora:800, color:'#7b5cff' },
 };
 
 // 元素反应：aura=身上已有元素，trigger=本次元素

@@ -58,7 +58,10 @@ const doc = {
     if(!registry.has(id)){ const e = new El('div', id); e._ctx = makeCtx(); registry.set(id, e); }
     return registry.get(id);
   },
-  querySelector(s){ return this.getElementById('sel:'+s); },
+  querySelector(s){
+    if(typeof s === 'string' && s.startsWith('#')) return this.getElementById(s.slice(1));
+    return this.getElementById('sel:'+s);
+  },
   querySelectorAll(){ return []; },
   createElement(tag){ const e = new El(tag); e._ctx = makeCtx(); return e; },
   addEventListener(t,f){ (doc._listeners[t] ||= []).push(f); },

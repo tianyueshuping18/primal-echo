@@ -1,6 +1,8 @@
 // ── 剧情：第二章《苍岩台地》────────────────────────────────────
 // 全部原创文本，人物与世界观为本案自创，与任何商业作品无关。
 // 导出结构与 story.js 完全一致：NPCS / DIALOGUES / STORY_QUESTS / ACT_NAMES。
+// 说话人 who：本文件 NPCS 的 cen / jin / hui，以及沿用序章的 mo（墨，见 story.js）。
+// 集成时请把两章的 NPCS 合并后再交给 showDialogue 解析。
 
 export const NPCS = {
   cen: { name:'岑', title:'守碑人', elem:'geo',   color:'#ffcf5c' },
@@ -12,7 +14,7 @@ export const DIALOGUES = {
   // 开场：进台地，三人交底
   intro: [
     { who:'cen', text:'台地不欢迎人。这里欢迎石头——石头不会走。' },
-    { who:'cen', text:'我叫岑，守碑人。上一座碑亮的时候，你还没出生。' },
+    { who:'cen', text:'我叫岑，守碑人。上一座碑亮的时候，{name}，你还没出生。' },
     { who:'jin', text:'他记性差，吹牛很准。我叫烬，烧窑的。' },
     { who:'hui', text:'水在倒流。我打了十年井，头回听见水往上走。' },
     { who:'hui', text:'倒流的方向对着裂界。有人在那头，抽走了台地的水。' },

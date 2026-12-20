@@ -9,11 +9,11 @@ export const NPCS = {
 
 export const DIALOGUES = {
   intro: [
-    { who:'lan', text:'……听得见吗？回响者。' },
+    { who:'lan', text:'……听得见吗？{name}。' },
     { who:'lan', text:'风从裂界那边吹过来的时候，整片野地都在抖。你倒好，睡得比石头还沉。' },
     { who:'lan', text:'我叫岚，风起营地的斥候。三天前地脉断了，三座方碑一齐暗下去。' },
     { who:'lan', text:'碑一暗，荒原上的东西就开始乱走——游荡者、弩手，还有从裂缝里爬出来的深渊祭司。' },
-    { who:'lan', text:'你是唯一还能听见元素回响的人。所以，先试试手：砍倒几个游荡者给我看看。' },
+    { who:'lan', text:'你是唯一还能听见元素回响的人。{name}，先试试手：砍倒几个游荡者给我看看。' },
   ],
   afterKill: [
     { who:'lan', text:'不错，手感还在。' },
@@ -26,7 +26,7 @@ export const DIALOGUES = {
     { who:'lan', text:'深渊之眼醒了。回响者，这一次别留手。' },
   ],
   bossIntro: [
-    { who:'mo', text:'……你比上一任回响者，亮得多。' },
+    { who:'mo', text:'……你比上一任回响者，亮得多。{name}。' },
     { who:'mo', text:'这颗眼只是看着你，还没打算眨眼。别急着高兴。' },
   ],
   afterBoss: [

@@ -46,14 +46,22 @@ export class Combat {
     this.groupState[g.id] = { alive:true, respawnAt:0 };
   }
 
+  teamLevel(){
+    let mx = 1;
+    for(const id of partyIds()){ const cs = state.chars[id]; if(cs && cs.owned) mx = Math.max(mx, cs.level); }
+    return mx;
+  }
+
   spawnEnemy(type, x, y, group=null){
     const d = ENEMIES[type];
     if(!d) return null;
+    const scale = 1 + 0.05 * Math.max(0, this.teamLevel() - 20);
+    const hp = Math.round(d.hp * scale), atk = Math.round(d.atk * scale);
     const e = {
       id: 'e'+(this.enemies.length+1)+'_'+type,
       type, group, name:d.name, elem:d.elem,
-      x, y, r:d.r, hp:d.hp, maxHp:d.hp,
-      atk:d.atk, speed:d.speed, melee:!!d.melee, ranged:!!d.ranged, boss:!!d.boss,
+      x, y, r:d.r, hp, maxHp:hp,
+      atk, speed:d.speed, melee:!!d.melee, ranged:!!d.ranged, boss:!!d.boss,
       color:d.color, aura:null, auraT:0, atkCd: rnd(1.2, 0.2), hitFlash:0,
       windup:0, vx:0, vy:0, dead:false, wobble: rnd(6.28),
       dot: 0, dotT: 0, slow: 0, res: ENEMY_RES,
@@ -109,6 +117,7 @@ export class Combat {
     sfx.hit(elem, isCrit);
     this.pushNumber(e.x + rnd(16,-16), e.y - e.r - 6, String(dmg), isCrit ? '#ffd166' : '#ffffff', isCrit);
     if(e.hp <= 0) this.killEnemy(e);
+    else if(e.boss && !e.phase2 && e.hp < e.maxHp * 0.5) this.bossPhase2(e);
     return dmg;
   }
 
@@ -193,9 +202,9 @@ export class Combat {
     this.slash(player.x + Math.cos(ang)*30, player.y + Math.sin(ang)*30, ang, ELEMENTS[def.elem].color, ranged?44:(finisher?86:62));
     if(finisher) this.shake = Math.max(this.shake, 3.2);
     if(!t){ return null; }
-    const mult = (ranged ? 0.78 : 0.92) * (finisher ? 1.75 : 1);
+    const mult = (ranged ? 0.88 : 0.92) * (finisher ? 1.75 : 1);
     const dmg = this.hitEnemy(t, { atk: st.atk, mult, elem: def.elem === 'geo' || def.elem === 'anemo' ? def.elem : def.elem, src:'attack' });
-    this.gainEnergy(id, 3);
+    this.gainEnergy(id, 1.2);
     if(finisher && t) this.addStagger(t, 0.3);
     this.effects.push({ kind:'bolt', x:player.x, y:player.y, x2:t.x, y2:t.y, color: ELEMENTS[def.elem].color, life:0.16, max:0.16 });
     return dmg;
@@ -415,19 +424,19 @@ export class Combat {
     this.numbers = this.numbers.filter(n=>n.life>0);
 
     // 后台角色自动支援攻击
-    this.offT = (this.offT || 0) - dt;
-    if(this.offT <= 0 && this.enemies.length){
-      this.offT = 2.2;
+    this.offTimers = this.offTimers || {};
+    if(this.enemies.length){
       const aid = activeId();
       for(const cid of partyIds()){
-        if(cid === aid) continue;
-        if(hpOf(cid) <= 0) continue;
+        if(cid === aid || hpOf(cid) <= 0) continue;
+        this.offTimers[cid] = (this.offTimers[cid] || 0) - dt;
+        if(this.offTimers[cid] > 0) continue;
         const cd2 = CHAR_BY_ID[cid], st2 = statsOf(cid);
         const tg = this.targetNear(player.x, player.y, 300);
         if(!tg) continue;
+        this.offTimers[cid] = 2.4;
         this.effects.push({ kind:'bolt', x:player.x + rnd(24,-24), y:player.y + rnd(18,-18), x2:tg.x, y2:tg.y, color: ELEMENTS[cd2.elem].color, life:0.16, max:0.16 });
-        this.hitEnemy(tg, { atk: st2.atk, mult: 0.30, elem: cd2.elem, crit: 0.12 });
-        break;
+        this.hitEnemy(tg, { atk: st2.atk, mult: 0.55, elem: cd2.elem, crit: 0.12 });
       }
     }
 
@@ -457,16 +466,20 @@ export class Combat {
     }
   }
 
+  bossPhase2(b){
+    if(!b || b.dead || b.phase2) return;
+    b.phase2 = true; b.speed *= 1.35; b.atk *= 1.15; b.stunT = 0.5;
+    this.ring(b.x, b.y, 240, '#c9a6ff', 1.2);
+    this.shake = Math.max(this.shake, 10);
+    this.hitstop = Math.max(this.hitstop, 0.08);
+    sfx.boss();
+    this.pushNumber(b.x, b.y - b.r - 30, '第二阶段', '#c9a6ff', true, 1.2);
+    this.spawnEnemy('hound', b.x + 80, b.y + 60, b.group);
+    this.spawnEnemy('hound', b.x - 80, b.y + 60, b.group);
+  }
+
   bossAI(b, dt, player, d, ang){
-    if(!b.phase2 && b.hp < b.maxHp * 0.5){
-      b.phase2 = true; b.speed *= 1.35; b.atk *= 1.15;
-      this.ring(b.x, b.y, 240, '#c9a6ff', 1.2);
-      this.shake = Math.max(this.shake, 10);
-      sfx.boss();
-      this.pushNumber(b.x, b.y - b.r - 30, '第二阶段', '#c9a6ff', true, 1.2);
-      this.spawnEnemy('hound', b.x + 80, b.y + 60, b.group);
-      this.spawnEnemy('hound', b.x - 80, b.y + 60, b.group);
-    }
+    if(!b.phase2 && b.hp < b.maxHp * 0.5) this.bossPhase2(b);
     b.patternT -= dt;
     if(b.charging > 0){
       b.charging -= dt;

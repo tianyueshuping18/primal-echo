@@ -3,7 +3,7 @@ import { CHARS, CHAR_BY_ID, WEAPONS, BANNERS } from './data.js';
 import { state, save, setPartySlot, partyIds } from './state.js';
 import { pick, chance, rnd, toast } from './util.js';
 
-export const WISH_COST = 160;
+export const WISH_COST = 120;
 
 export function pityInfo(){
   const p = state.pity;
@@ -42,15 +42,16 @@ export function pull(bannerId, count=1){
   state.stats.wishes += count;
   const out = [];
   for(let i=0;i<count;i++){
-    state.pity.limited++; state.pity.standard++; state.pity.four++;
+    state.pity[bannerId] = (state.pity[bannerId] || 0) + 1;
+    state.pity.four++;
     // 五星判定
-    const p5 = state.pity.limited;
+    const p5 = state.pity[bannerId] || 0;
     let fiveChance = 0.006;
     if(p5 >= 90) fiveChance = 1;
     else if(p5 >= 74) fiveChance = 0.006 + (p5 - 73) * 0.062;
     if(Math.random() < fiveChance){
       const def = rollFive(bannerId);
-      state.pity.limited = 0; state.pity.standard = 0;
+      state.pity[bannerId] = 0; state.pity.four = Math.max(0, state.pity.four - 1) > 0 ? 0 : 0;
       out.push(applyChar(def, 5));
       continue;
     }

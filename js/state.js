@@ -19,7 +19,8 @@ export function newState(seed=20261220){
   chars.lin.weapon = 'w1';
   return {
     v:3, seed, chapter: 1,
-    primogems: 320, mora: 1200, books: 6, stella: 0,
+    profile: { name:'回响者', gender:'f' },
+    primogems: 480, mora: 1200, books: 6, stella: 0,
     chars,
     party: ['lin','ji',null,null],
     active: 0,
@@ -30,7 +31,7 @@ export function newState(seed=20261220){
     chains: { 1: { index: 0, progress: {} }, 2: { index: 0, progress: {} } },
     worlds: { 1: null, 2: null },
     stats: { kills: 0, chests: 0, wishes: 0, deaths: 0 },
-    flags: { introSeen: false },
+    flags: { introSeen: false, created: false, bossHint: false },
   };
 }
 
@@ -51,6 +52,7 @@ export function load(){
   if(!state.chains[2]) state.chains[2] = { index:0, progress:{} };
   state.worlds = Object.assign(base.worlds, raw.worlds || {});
   state.chapter = raw.chapter === 2 ? 2 : 1;
+  state.profile = Object.assign({ name:'回响者', gender:'f' }, raw.profile || {});
   if(!state.worlds[state.chapter]) state.worlds[state.chapter] = { opened:[], totems:[], bossDead:false };
   state.stats = Object.assign(base.stats, raw.stats || {});
   if(!Array.isArray(state.party) || state.party.length !== 4) state.party = ['lin','ji',null,null];
@@ -93,7 +95,7 @@ export const levelCap = id => ASCEND_CAP[state.chars[id].asc] ?? 90;
 
 export function levelUpCost(id){
   const cs = state.chars[id];
-  return { books: 1 + Math.floor(cs.level/10), mora: 120 * cs.level };
+  return { books: 1 + Math.floor(cs.level/10), mora: 40 * cs.level };
 }
 export function canLevel(id){
   const cs = state.chars[id];
@@ -109,7 +111,7 @@ export function doLevel(id){
   state.books -= c.books; state.mora -= c.mora; cs.level++;
   save(); return true;
 }
-export function ascendCost(id){ const cs=state.chars[id]; return { mora: 900 * cs.asc * cs.asc, books: cs.asc * 2 }; }
+export function ascendCost(id){ const cs=state.chars[id]; return { mora: 450 * cs.asc * (cs.asc + 1), books: cs.asc * 2 }; }
 export function canAscend(id){
   const cs = state.chars[id];
   if(!cs || !cs.owned || cs.asc >= 6) return false;

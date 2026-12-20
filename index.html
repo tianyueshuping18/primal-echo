@@ -14,6 +14,12 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%230f1d33' stroke='%23e8c887' stroke-width='6'/%3E%3Cpath d='M50 18 L58 44 L84 50 L58 56 L50 82 L42 56 L16 50 L42 44 Z' fill='%23e8c887'/%3E%3C/svg%3E">
 <style>
+.pt{width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block}
+.ava,.avatar{position:relative;overflow:hidden}
+.ava .ini,.avatar .ini{display:none;position:absolute;inset:0;place-items:center;font-weight:700}
+.ava.noimg .ini,.avatar.noimg .ini{display:grid}
+.ic .pt.rpt{width:44px;height:44px;margin:0 auto;border-radius:9px}
+
 :root{
   --ink:#eef4ff; --dim:#93a7c4; --gold:#e8c887; --gold2:#c9a15c;
   --panel:rgba(10,20,36,.92); --panel2:rgba(16,30,52,.92);
@@ -253,6 +259,30 @@ body.portrait .rotate{display:grid}
 @keyframes sus{0%,100%{transform:scale(.86);opacity:.75}50%{transform:scale(1.06);opacity:1}}
 .wishsus .txt{margin-top:14px;color:#e8c887;letter-spacing:.3em;font-size:12px}
 /* 闪避残影由 canvas 绘制 */
+
+/* 角色创建 */
+.create{position:absolute;inset:0;z-index:70;display:grid;place-items:center;padding:18px;
+  background:radial-gradient(circle at 50% 35%,rgba(34,58,92,.92),rgba(3,6,12,.98) 72%)}
+.create .ccard{width:min(520px,100%);max-height:100%;overflow:auto;padding:20px;border-radius:20px;text-align:center;
+  background:linear-gradient(180deg,rgba(16,28,48,.97),rgba(8,14,26,.99));border:1px solid var(--line);
+  box-shadow:0 30px 70px rgba(0,0,0,.6)}
+.create .ctitle{font-size:20px;letter-spacing:.28em;color:var(--gold);font-weight:700}
+.create .csub{font-size:11px;color:#9fb3d1;margin-top:8px}
+.cgender{display:flex;gap:10px;margin-top:16px}
+.gopt{flex:1;border:1px solid var(--line2);border-radius:14px;padding:12px 8px;cursor:pointer;background:rgba(255,255,255,.03);transition:.15s}
+.gopt.on{border-color:var(--gold);background:rgba(232,200,135,.1);box-shadow:0 0 0 1px rgba(232,200,135,.25) inset}
+.gopt .gicon{font-size:22px;color:var(--gold)}
+.gopt .gname{margin-top:4px;font-size:14px}
+.gopt .gdesc{font-size:10px;color:#8fa6c6;margin-top:2px}
+.clabel{display:block;text-align:left;font-size:11px;color:#9fb3d1;margin:16px 4px 6px}
+.cinput{width:100%;padding:11px 14px;border-radius:12px;background:#0d1a2c;border:1px solid var(--line2);
+  color:#eef4ff;font-size:15px;text-align:center;letter-spacing:.1em}
+.cinput:focus{outline:none;border-color:var(--gold)}
+.cpreview{margin:12px auto 4px;width:220px;height:240px}
+.cpreview canvas{width:100%;height:100%}
+.create .enter{display:inline-block;margin-top:8px;padding:12px 38px;border-radius:13px;cursor:pointer;
+  border:1px solid rgba(255,205,120,.55);background:linear-gradient(180deg,rgba(240,215,160,.96),rgba(184,142,80,.96));
+  color:#0a1220;font-weight:700;letter-spacing:.22em}
 </style>
 </head>
 <body>
@@ -302,6 +332,22 @@ body.portrait .rotate{display:grid}
       <div class="rd">本作按横屏设计：摇杆在左、技能在右。<br>横过来视野更宽，操作也更顺手。</div>
       <div class="enter" id="btnLandscape">进 入 横 屏</div>
       <div class="reset" id="btnStayPortrait" style="margin-top:12px;font-size:11px;color:#6f84a3;cursor:pointer">仍然竖屏继续</div>
+    </div>
+  </div>
+
+  <div class="create hidden" id="createScreen">
+    <div class="ccard">
+      <div class="ctitle">回 响 者 · 登 记</div>
+      <div class="csub">元素会记住你的名字。营地的人，也会。</div>
+      <div class="cgender" id="genderPick">
+        <div class="gopt on" data-g="f"><div class="gicon gf">♀</div><div class="gname">女</div><div class="gdesc">长髮 · 轻披风</div></div>
+        <div class="gopt" data-g="m"><div class="gicon gm">♂</div><div class="gname">男</div><div class="gdesc">短髮 · 厚肩甲</div></div>
+      </div>
+      <label class="clabel">名字</label>
+      <input id="nameInput" class="cinput" maxlength="8" placeholder="回响者" value="">
+      <div class="cpreview"><canvas id="avatarPreview" width="220" height="240"></canvas></div>
+      <div class="enter" id="btnCreate">开 始 旅 程</div>
+      <div class="mini" style="margin-top:10px;color:#6f84a3;font-size:10px">存档里可以随时在设置里查看；重开可改名。</div>
     </div>
   </div>
 

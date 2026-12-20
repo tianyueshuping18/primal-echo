@@ -7,6 +7,11 @@ const assert = (cond, msg)=>{ if(!cond){ console.log('✗ ' + msg); errors.push(
 
 assert(!!G, 'boot 创建了 game 对象');
 doc.getElementById('btnEnter').onclick();
+// 角色创建（新流程）
+const { state: st0 } = await import('../js/state.js');
+st0.profile = Object.assign({}, st0.profile, { gender:'f' });
+doc.getElementById('nameInput').value = '测试者';
+doc.getElementById('btnCreate').onclick();
 stepFrame(16); stepFrame(33); stepFrame(50);
 
 const { state } = await import('../js/state.js');
@@ -97,7 +102,8 @@ st.save();
 const raw = localStorage.getItem('primal-echo.save.v3');
 assert(!!raw && JSON.parse(raw).chars, '存档写入 localStorage');
 
-// Boss 生成
+// Boss 生成（需要先推进到 Boss 任务）
+state.chains[state.chapter] = { index: 4, progress: { s3:3, s4:2 } };
 const bp = world.pois.find(p=>p.type==='boss');
 player.x = (bp.tx+0.5)*world.ts + 200; player.y = (bp.ty+0.5)*world.ts + 200;
 for(let i=0;i<6;i++) stepFrame(3000+i*16);
