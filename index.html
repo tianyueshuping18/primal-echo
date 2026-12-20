@@ -85,10 +85,13 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .act.ready.burst{box-shadow:0 0 18px rgba(255,214,120,.6),0 6px 18px rgba(0,0,0,.4)}
 
 .stick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));
-  width:112px;height:112px;border-radius:50%;border:1px solid rgba(160,190,230,.22);background:rgba(8,16,28,.28);
+  width:112px;height:112px;border-radius:50%;border:1px dashed rgba(170,200,235,.45);
+  background:radial-gradient(circle at 50% 50%, rgba(18,30,48,.42), rgba(8,14,24,.16));
+  box-shadow:inset 0 0 18px rgba(0,0,0,.35);
   pointer-events:auto;display:none;place-items:center}
-.stick .knob{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.65),rgba(120,160,220,.45));
-  box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.stick .knob{width:46px;height:46px;border-radius:50%;
+  background:radial-gradient(circle at 40% 35%,rgba(220,240,255,.5),rgba(90,130,190,.32));
+  border:1px solid rgba(200,225,255,.55);box-shadow:0 0 14px rgba(120,180,240,.35),0 4px 12px rgba(0,0,0,.4)}
 body.touch .stick{display:grid}
 
 /* ---------- panels ---------- */
@@ -359,6 +362,21 @@ body.lowhp:after{content:'';position:absolute;inset:0;pointer-events:none;z-inde
 @media (max-height:340px){
   .act.small[data-act="bag"], .act.small[data-act="party"]{display:none}
 }
+
+/* 竖屏继续游玩时的排版收敛 */
+@media (orientation: portrait){
+  .hud-left{max-width:74%}
+  .quest{max-width:100%;font-size:11px}
+  .pc{width:86px}
+  .pc .ava{width:26px;height:26px;font-size:12px}
+  .minimap-wrap{width:88px;height:88px}
+  .locbanner{top:62%;font-size:clamp(18px,6vw,26px)}
+  .stick{width:96px;height:96px;bottom:calc(120px + env(safe-area-inset-bottom))}
+  .stick .knob{width:40px;height:40px}
+  .actions{bottom:calc(18px + env(safe-area-inset-bottom))}
+  .bossbar{top:auto;bottom:26%;width:70vw}
+  .dlgtext{font-size:13px}
+}
 </style>
 </head>
 <body>
@@ -445,6 +463,28 @@ body.lowhp:after{content:'';position:absolute;inset:0;pointer-events:none;z-inde
     </div>
   </div>
 </div>
+<noscript><div style="position:fixed;inset:0;display:grid;place-items:center;background:#0a1424;color:#eef4ff;font:14px system-ui;z-index:999">这个游戏需要 JavaScript，请换一个支持脚本的浏览器。</div></noscript>
+<script>
+// 资源加载失败 / 运行时崩溃的兜底提示（不影响正常游玩时不出现）
+(function(){
+  var shown = false;
+  function fatal(msg){
+    if(shown) return; shown = true;
+    var d = document.createElement('div');
+    d.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-items:center;text-align:center;padding:24px;background:rgba(6,10,18,.96);color:#eef4ff;font:14px/1.8 system-ui';
+    d.innerHTML = '<div><div style="font-size:18px;color:#e8c887;letter-spacing:.2em;margin-bottom:10px">加载出了问题</div>'
+      + '<div style="font-size:12px;color:#9fb3d1;max-width:320px">' + (msg || '某个脚本没有加载成功') + '<br>检查网络后重新载入即可，进度保存在本机浏览器里。</div>'
+      + '<div style="margin-top:18px"><button onclick="location.reload()" style="padding:10px 26px;border-radius:12px;border:1px solid rgba(232,200,135,.5);background:#e8c887;color:#0a1220;font-weight:700">重新载入</button></div></div>';
+    document.body.appendChild(d);
+  }
+  window.addEventListener('error', function(e){
+    var t = e.target;
+    if(t && (t.tagName === 'SCRIPT' || t.tagName === 'LINK')) fatal('资源加载失败：' + (t.src || t.href || '').split('/').pop());
+    else if(e.message && /import|module|is not defined/i.test(e.message)) fatal();
+  }, true);
+  window.addEventListener('unhandledrejection', function(){ fatal(); });
+})();
+</script>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>

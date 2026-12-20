@@ -151,6 +151,33 @@ try{
   }
 
   check(errors.length === 0, '控制台无报错', errors.slice(0,3).join(' | '));
+
+  // 竖屏：应出现横屏提示，并且选择「仍然竖屏继续」后 HUD 不重叠
+  const pp = await browser.newPage();
+  await pp.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  await pp.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded', timeout: 20000 });
+  await sleep(1200);
+  const rotateShown = await pp.evaluate(()=>{
+    const r = document.getElementById('rotateScreen');
+    return r ? getComputedStyle(r).display !== 'none' : false;
+  });
+  check(rotateShown, '竖屏：显示「请横屏游玩」提示');
+  await pp.evaluate(()=>{ const b = document.getElementById('btnStayPortrait'); if(b) b.click(); });
+  await sleep(500);
+  await pp.click('#btnEnter').catch(()=>{});
+  await sleep(500);
+  await pp.click('#btnCreate').catch(()=>{});
+  await sleep(900);
+  const overlap = await pp.evaluate(()=>{
+    const a = document.getElementById('partyBar').getBoundingClientRect();
+    const b = document.getElementById('actions').getBoundingClientRect();
+    const horiz = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
+    const vert = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+    return { area: horiz * vert, vw: innerWidth, vh: innerHeight };
+  });
+  check(overlap.area < 400, '竖屏：队伍栏与技能键不重叠', JSON.stringify(overlap));
+  await pp.screenshot({ path: OUT + '/06-portrait.png' });
+  await pp.close();
 } finally {
   await browser.close();
   server.kill();
