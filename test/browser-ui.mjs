@@ -33,6 +33,16 @@ try{
   await page.click('#btnEnter'); await sleep(400);
   await page.type('#nameInput', '巡游员');
   await page.click('#btnCreate'); await sleep(900);
+  // 首次进入的手势说明
+  const tipsShown = await page.evaluate(()=>{
+    const t = document.getElementById('tips');
+    return t ? !t.classList.contains('hidden') : false;
+  });
+  check(tipsShown, '新手：首次进入弹出手势说明');
+  await page.click('#tipsOk').catch(()=>{});
+  await sleep(300);
+  const tipsGone = await page.evaluate(()=> document.getElementById('tips').classList.contains('hidden'));
+  check(tipsGone, '新手：点「知道了」后说明收起');
 
   // 通过菜单按钮逐个打开面板
   const panels = [

@@ -186,6 +186,16 @@ function boot(){
   requestAnimationFrame(loop);
   // 首次进入提示
   if(window.__dshSwUpdated) setTimeout(()=> toast('已有新版本，刷新页面即可用上', 3200), 2200);
+  if(!state.flags.gestureTips){
+    const tp = document.getElementById('tips');
+    if(tp){
+      tp.classList.remove('hidden');
+      const ok = document.getElementById('tipsOk');
+      const close = ()=>{ tp.classList.add('hidden'); state.flags.gestureTips = true; save(); };
+      if(ok) ok.onclick = close;
+      tp.onclick = (e)=>{ if(e.target === tp) close(); };
+    }
+  }
   if(!state.flags.introSeen){
     state.flags.introSeen = true; save();
     setTimeout(()=>toast('WASD 移动 · J 攻击 · K 战技 · L 爆发 · F 互动', 4200), 700);
