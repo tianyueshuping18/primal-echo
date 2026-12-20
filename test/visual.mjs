@@ -103,6 +103,7 @@ try{
     g.combat.energy[window.__game.state?.party?.[0] || 'lin'] = 120;
   });
   await sleep(300);
+  await page.evaluate(()=>{ window.__game.combat.playerShield = 0.4; window.__game.combat.energy[window.__game.state.party[0]] = 55; });
   await page.keyboard.press('KeyK');
   await sleep(200);
   await page.keyboard.press('KeyL');

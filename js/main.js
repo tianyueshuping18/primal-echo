@@ -967,6 +967,7 @@ function render(t){
   drawPlayer(t);
   combat.draw(ctx, cam, span, t);
   ctx.restore();
+  combat.drawNumbers(ctx, cam, camYaw, W, H);
   drawWeather();
   drawQuestPointer();
   drawPrompt();

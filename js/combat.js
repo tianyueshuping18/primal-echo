@@ -741,6 +741,23 @@ export class Combat {
     this.onPartyWipe?.();
   }
 
+  // 屏幕空间伤害数字：不受相机旋转影响，始终正着读
+  drawNumbers(ctx, cam, yaw, W, H){
+    const ca = Math.cos(-yaw), sa = Math.sin(-yaw);
+    for(const n of this.numbers){
+      const k = clamp(n.life/n.max, 0, 1);
+      const dx = n.x - cam.x, dy = n.y - cam.y;
+      const sx = W/2 + dx*ca - dy*sa;
+      const sy = H/2 + dx*sa + dy*ca;
+      ctx.globalAlpha = k; ctx.fillStyle = n.color;
+      ctx.font = `${n.crit?700:600} ${Math.round((n.crit?20:15)*n.scale)}px system-ui`;
+      ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 4;
+      ctx.fillText(n.text, sx, sy);
+      ctx.shadowBlur = 0; ctx.textAlign = 'left'; ctx.globalAlpha = 1;
+    }
+  }
+
   // ── 渲染 ─────────────────────────────────────────
   // 相机空间：原点 = 屏幕中心
   draw(ctx, cam, span, t){
@@ -896,15 +913,6 @@ export class Combat {
       }
     }
 
-    // 伤害数字
-    for(const n of this.numbers){
-      const k = clamp(n.life/n.max, 0, 1);
-      ctx.globalAlpha = k; ctx.fillStyle = n.color;
-      ctx.font = `${n.crit?700:600} ${Math.round((n.crit?20:15)*n.scale)}px system-ui`;
-      ctx.textAlign = 'center';
-      ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 4;
-      ctx.fillText(n.text, n.x - cam.x, n.y - cam.y);
-      ctx.shadowBlur = 0; ctx.textAlign='left'; ctx.globalAlpha = 1;
-    }
+
   }
 }
