@@ -1316,6 +1316,11 @@ function startGame(){
   if(previewTimer){ clearInterval(previewTimer); previewTimer = null; }
   started = true;
   last = performance.now();
+  const ng = state.ng || 0;
+  document.body.classList.remove('ng1','ng2','ng3');
+  if(ng === 1) document.body.classList.add('ng1');
+  else if(ng === 2) document.body.classList.add('ng2');
+  else if(ng >= 3) document.body.classList.add('ng3');
   updateHUD();
 }
 

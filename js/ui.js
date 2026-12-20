@@ -1,6 +1,6 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
 import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE, ENEMIES, REACTIONS } from './data.js';
-import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP,
+import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP, titleOf,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
          talentOf, talentCost, canTalent, doTalent, talentMult, TALENT_CAP,
@@ -945,6 +945,16 @@ function panelCodex(panel){
     宝箱(){
       return Object.entries(CHEST_TABLE).map(([k,c])=>`<div class="stat"><span>${c.name}</span>
         <b>💎${c.primogems} 🪙${c.mora} 📖${c.books}</b></div>`).join('');
+    },
+    周目(){
+      const ng = state.ng || 0;
+      return `<div class="stat"><span>当前周目</span><b>${ng + 1} 周目 · ${titleOf()}</b></div>
+        <div class="stat"><span>敌人强度</span><b>+${ng * 25}% 血量与攻击</b></div>
+        <div class="stat"><span>摩拉掉落</span><b>×${(1 + ng * 0.5).toFixed(1)}</b></div>
+        <div class="mini" style="margin-top:10px;line-height:1.9;color:#c8d8ee">
+          <b style="color:#ffe9bd">会重置</b>：章节进度、任务、宝箱与方碑、机关门、秘境与回忆记录<br>
+          <b style="color:#ffe9bd">会保留</b>：角色等级/突破/天赋/好感、武器与精炼、原石摩拉阅历晶核、成就、回廊最高波次、游玩时长
+        </div>`;
     },
     手感(){
       return `<div class="stat"><span>轻击顿帧</span><b>32 ms（0.28× 时间流速）</b></div>

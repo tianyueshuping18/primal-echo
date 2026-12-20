@@ -3,6 +3,13 @@ import { CHARS, CHAR_BY_ID, WEAPONS, ASCEND_CAP } from './data.js';
 import { CHAPTERS } from './chapters.js';
 import { store, clamp, toast, fmt } from './util.js';
 
+export function titleOf(){
+  const ng = state.ng || 0;
+  if(ng <= 0) return '初响';
+  if(ng === 1) return '回声';
+  if(ng === 2) return '不灭的回响';
+  return `第 ${ng + 1} 周目的回响`;
+}
 export const SAVE_KEY = 'primal-echo.save.v4';
 export const LEGACY_KEYS = ['primal-echo.save.v3'];
 
