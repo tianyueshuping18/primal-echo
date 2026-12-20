@@ -28,6 +28,20 @@ for(const f of files){
   if(/<script[^>]+src="https?:\/\//.test(s)) bad(`${f} 含外部脚本`);
 }
 ok('隐私与外链扫描完成');
+// 移动端适配静态检查
+const html = readFileSync('index.html','utf8');
+for(const [needle, label] of [
+  ['viewport-fit=cover','视口安全区'],
+  ['@media (max-height:460px)','横屏矮屏断点'],
+  ['@media (max-height:390px)','极矮屏断点'],
+  ['.stick','虚拟摇杆'],
+  ['rotateScreen','竖屏提示'],
+  ['touch-action:none','触摸手势控制'],
+]){
+  if(!html.includes(needle)) bad('移动端缺少 ' + label); else ok('移动端 ' + label);
+}
+if(!existsSync('docs/mobile-checklist.md')) bad('缺少真机清单'); else ok('真机验收清单存在');
+
 // 3D 模块必需方法
 const tv = readFileSync('js/three-view.js','utf8');
 for(const m of ['buildWorld','buildPlayer','syncEnemies','spawnEffects','updateCamera','render','resize','refreshPois','animateEnvironment']){

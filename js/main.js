@@ -39,7 +39,7 @@ const ghosts = [];
 const ripples = [];
 let lastLocName = '';
 const trial = { active:false, wave:0, gap:0, back:{ x:0, y:0 } };
-const chamber = { active:false, back:{ x:0, y:0 } };
+const chamber = { active:false, stage:0, back:{ x:0, y:0 } };
 
 function resize(){
   W = window.innerWidth; H = window.innerHeight;
@@ -229,7 +229,7 @@ function startChamber(){
   if(chamber.active || state.world.chamberCleared) return;
   const boss = world.pois.find(p=>p.type==='boss');
   chamber.back = { x: player.x, y: player.y };
-  chamber.active = true;
+  chamber.active = true; chamber.stage = 1;
   if(boss){ player.x = (boss.tx+0.5)*world.ts; player.y = (boss.ty+0.5)*world.ts + 200; }
   combat.reset();
   const types = ['golem','shaman','golem'];
@@ -245,10 +245,25 @@ function startChamber(){
 function chamberTick(){
   if(!chamber.active) return;
   if(combat.enemies.some(e=>!e.dead && !e.prop)) return;
-  chamber.active = false;
+  if(chamber.stage === 1){
+    // 守卫清空 → 幻影首领
+    chamber.stage = 2;
+    const ghost = combat.spawnEnemy('boss', player.x + 90, player.y + 40, null);
+    if(ghost){
+      ghost.name = '秘境幻影';
+      ghost.maxHp = Math.round(ghost.maxHp * 0.55);
+      ghost.hp = ghost.maxHp;
+      ghost.atk = Math.round(ghost.atk * 0.9);
+      sfx.boss();
+      toast('秘境幻影现身！', 2600);
+    }
+    updateHUD();
+    return;
+  }
+  chamber.active = false; chamber.stage = 0;
   state.world.chamberCleared = true;
-  grant({ primogems: 260, mora: 2400, books: 6 });
-  toast('秘境通关　💎260 🪙2400 📖6', 3200);
+  grant({ primogems: 320, mora: 3000, books: 8 });
+  toast('秘境通关　💎320 🪙3000 📖8', 3400);
   player.x = chamber.back.x; player.y = chamber.back.y;
   combat.reset();
   save(); updateHUD();

@@ -758,8 +758,9 @@ export class Combat {
       ctx.globalAlpha = 1;
     }
 
-    // 敌人
-    for(const e of this.enemies){
+    // 敌人（按 y 排序，近处覆盖远处）
+    const order = this.enemies.filter(e=>!e.dead).sort((a,b)=> a.y - b.y);
+    for(const e of order){
       if(e.dead) continue;
       const x = sx(e), y = sy(e);
       if(x < -vw/2-60 || y < -vh/2-60 || x > vw/2+60 || y > vh/2+60) continue;
