@@ -28,6 +28,15 @@ for(const f of files){
   if(/<script[^>]+src="https?:\/\//.test(s)) bad(`${f} 含外部脚本`);
 }
 ok('隐私与外链扫描完成');
+// 离线缓存与 PWA
+for(const f of ['sw.js','manifest.webmanifest']){
+  if(!existsSync(f)) bad('缺少 ' + f); else ok('存在 ' + f);
+}
+const swSrc = readFileSync('sw.js','utf8');
+if(!/CACHE|VERSION/.test(swSrc)) bad('sw.js 缺少版本号'); else ok('sw.js 带缓存版本');
+const man = JSON.parse(readFileSync('manifest.webmanifest','utf8'));
+if(man.orientation !== 'landscape') bad('manifest 未锁定横屏'); else ok('manifest 横屏');
+
 // 移动端适配静态检查
 const html = readFileSync('index.html','utf8');
 for(const [needle, label] of [

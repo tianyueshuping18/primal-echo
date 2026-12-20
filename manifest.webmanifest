@@ -1,0 +1,14 @@
+{
+  "name": "原初回响 · Primal Echo",
+  "short_name": "原初回响",
+  "description": "十章主线的元素反应 ARPG，打开浏览器即玩。",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#050a12",
+  "theme_color": "#0a1424",
+  "icons": [
+    { "src": "./assets/logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "./assets/portraits/lin.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}
