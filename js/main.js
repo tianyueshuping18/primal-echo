@@ -1169,7 +1169,7 @@ function drawPrompt(){
   const dy = (promptPoi.ty+0.5)*world.ts - cam.y;
   const ca = Math.cos(-camYaw), sa = Math.sin(-camYaw);
   const x = W/2 + dx*ca - dy*sa;
-  const y = H/2 + dx*sa + dy*ca - 46;
+  const y = H/2 + dx*sa + dy*ca - 86;
   const label = promptPoi.type==='chest' ? 'F 开启宝箱'
     : promptPoi.type==='totem' ? 'F 共鸣方碑'
     : promptPoi.type==='npc' ? `F 与${promptPoi.name || '对方'}对话`

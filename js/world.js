@@ -153,7 +153,7 @@ export class World {
     const midX = Math.floor(w/2), midY = Math.floor(h/2)+6;
     for(let y=midY-5;y<=midY+5;y++) for(let x=midX-6;x<=midX+6;x++){
       if(!this.inside(x,y)) continue;
-      const dx = (x-midX)/6.4, dy = (y-midY)/5.4;
+      const dx = (x-midX)/5.4, dy = (y-midY)/4.7;
       if(dx*dx + dy*dy <= 1) this.tiles[this.idx(x,y)] = T.SAND;
     }
     this.placePois(midX, midY);
@@ -340,6 +340,40 @@ export class World {
         }
       }
     }
+    // 灌木 / 花丛
+    for(let ty=y0; ty<=y1; ty++){
+      for(let tx=x0; tx<=x1; tx++){
+        const tt = this.tiles[this.idx(tx,ty)];
+        const h3 = ((tx*2654435761) ^ (ty*2246822519)) >>> 0;
+        if(tt === T.GRASS && h3 % 37 === 0){
+          const sx3 = tx*ts + (h3 % 20) - cam.x, sy3 = ty*ts + ((h3 >> 5) % 20) - cam.y;
+          ctx.fillStyle = 'rgba(38,92,54,.85)';
+          ctx.beginPath(); ctx.arc(sx3, sy3, 7, 0, 7); ctx.fill();
+          ctx.fillStyle = 'rgba(74,140,86,.9)';
+          ctx.beginPath(); ctx.arc(sx3-2, sy3-2, 5, 0, 7); ctx.fill();
+        } else if(tt === T.GRASS && h3 % 53 === 0){
+          const sx3 = tx*ts + (h3 % 28) - cam.x, sy3 = ty*ts + ((h3 >> 7) % 28) - cam.y;
+          for(let k=0;k<3;k++){
+            ctx.fillStyle = ['rgba(255,236,150,.85)','rgba(255,180,190,.8)','rgba(200,230,255,.85)'][k];
+            ctx.beginPath(); ctx.arc(sx3 + (k-1)*4, sy3 + (k%2)*3, 1.8, 0, 7); ctx.fill();
+          }
+        }
+      }
+    }
+
+    // 营地柔化：在瓦片之上盖一层软边沙地，压掉方格感
+    const campPoi = this.pois.find(p=>p.type==='camp');
+    if(campPoi){
+      const ccx = campPoi.tx*ts + ts/2 - cam.x, ccy = campPoi.ty*ts + ts/2 - cam.y;
+      const rad = ts * 7.2;
+      const grd = ctx.createRadialGradient(ccx, ccy, rad*0.45, ccx, ccy, rad);
+      grd.addColorStop(0, 'rgba(216,199,155,0.0)');
+      grd.addColorStop(0.55, 'rgba(216,199,155,0.55)');
+      grd.addColorStop(1, 'rgba(216,199,155,0)');
+      ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.arc(ccx, ccy, rad, 0, 7); ctx.fill();
+    }
+
     // 细噪声叠加，压掉纯色块感
     const pat = this.noisePattern(ctx);
     if(pat){
