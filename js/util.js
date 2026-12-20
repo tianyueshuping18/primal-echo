@@ -44,5 +44,6 @@ export function haptic(ms = 12){
 }
 
 export const isTouch = (typeof matchMedia !== 'undefined' ? matchMedia('(pointer:coarse)').matches : false)
-  || (typeof window !== 'undefined' && 'ontouchstart' in window);
+  || (typeof window !== 'undefined' && 'ontouchstart' in window)
+  || (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 0);
 export function fmtTime(s){ const m=Math.floor(s/60), ss=Math.floor(s%60); return m+':'+String(ss).padStart(2,'0'); }

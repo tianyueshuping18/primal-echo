@@ -103,6 +103,17 @@ try{
   await sleep(500);
 
   // 浮动摇杆：左下角按下并拖动，角色应移动
+  // 触摸必须能穿透到画布（摇杆只是视觉层）
+  const hitsCanvas = await page.evaluate(()=>{
+    document.body.classList.add('touch');
+    const st = document.getElementById('stick');
+    st.style.display = 'grid';
+    const r = st.getBoundingClientRect();
+    const el = document.elementFromPoint(r.left + r.width/2, r.top + r.height/2);
+    return el && el.id;
+  });
+  check(hitsCanvas === 'game', '摇杆区域触摸落在画布上（不被视觉层拦截）', '命中 ' + hitsCanvas);
+
   const before = await page.evaluate(()=> Math.round(window.__game.player.x));
   const base = await page.evaluate(()=>{
     document.body.classList.add('touch');   // 桌面浏览器里模拟触屏设备

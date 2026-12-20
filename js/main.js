@@ -147,6 +147,15 @@ function hideBoot(){
   }
 }
 
+// 只要有真实触摸发生，就认定为触屏设备（部分 WebView 的 matchMedia 不可靠）
+function ensureTouchMode(){
+  if(document.body.classList.contains('touch')) return;
+  document.body.classList.add('touch');
+  const st = document.getElementById('stick');
+  if(st) st.style.display = 'grid';
+}
+window.addEventListener('touchstart', ensureTouchMode, { passive: true, once: true });
+
 function boot(){
   resize();
   const had = load();
