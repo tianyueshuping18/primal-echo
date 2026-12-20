@@ -30,6 +30,8 @@ const player = { x: 0, y: 0, r: 13, face: 0, speed: 196, stamina: 100, dashT: 0,
 const keys = new Set();
 let started = false, bossSpawned = false, lastSave = 0, hudT = 0, miniT = 0, promptPoi = null;
 const particles = [];
+const weatherP = [];
+let lightning = 0;
 const ghosts = [];
 let lastLocName = '';
 
@@ -176,6 +178,12 @@ function switchChapter(n){
   state.flags = state.flags || {};
   save();
   buildWorld(n, false);
+  if(mode3d && ThreeViewClass && view3d){
+    try{
+      view3d.dispose();
+      view3d = new ThreeViewClass(document.getElementById('game3d'), world);
+    }catch(err){ console.warn('3D 重建失败', err); }
+  }
   S_sync();
   persist();
   updateHUD();
@@ -444,6 +452,7 @@ function update(dt, t){
   cam.x = world.pxW <= span ? world.pxW/2 : clamp(cam.x, span/2, world.pxW - span/2);
   cam.y = world.pxH <= span ? world.pxH/2 : clamp(cam.y, span/2, world.pxH - span/2);
 
+  updateWeather(dt);
   combat.update(dt, player);
   // 体力耗尽
   if(hpOf(activeId()) <= 0 && partyIds().every(id=>hpOf(id) <= 0)) combat.partyWipe();
@@ -532,6 +541,87 @@ function locName(){
 }
 
 // ── 渲染 ─────────────────────────────────────────
+function mkWeather(cfg){
+  const p = { x: Math.random()*W, y: Math.random()*H, a: 0.35 + Math.random()*0.5, s: 0.4 + Math.random()*1.1, ph: Math.random()*6.28 };
+  if(cfg.kind === 'rain'){ p.vx = 60; p.vy = cfg.speed; }
+  else if(cfg.kind === 'snow'){ p.vx = 12; p.vy = cfg.speed * (0.5 + Math.random()*0.7); }
+  else if(cfg.kind === 'ember'){ p.vx = (Math.random()-0.5)*22; p.vy = cfg.speed * (0.5+Math.random()); }
+  else if(cfg.kind === 'leaf'){ p.vx = 26; p.vy = cfg.speed * (0.4+Math.random()); }
+  else { p.vx = (Math.random()-0.5)*18; p.vy = cfg.speed * (0.4+Math.random()); }
+  return p;
+}
+
+function updateWeather(dt){
+  if(!world) return;
+  const cfg = world.weather();
+  while(weatherP.length < cfg.count) weatherP.push(mkWeather(cfg));
+  if(weatherP.length > cfg.count) weatherP.length = cfg.count;
+  for(const p of weatherP){
+    p.ph += dt*2;
+    p.x += p.vx*dt; p.y += p.vy*dt;
+    if(p.y > H+10){ p.y = -10; p.x = Math.random()*W; }
+    if(p.y < -10){ p.y = H+10; p.x = Math.random()*W; }
+    if(p.x > W+10) p.x = -10;
+    if(p.x < -10) p.x = W+10;
+  }
+  if(cfg.kind === 'storm' && Math.random() < dt*0.12) lightning = 0.5;
+  if(lightning > 0) lightning = Math.max(0, lightning - dt*2.4);
+}
+
+function drawWeather(){
+  if(!world) return;
+  const cfg = world.weather();
+  ctx.save();
+  for(const p of weatherP){
+    const tw = 0.55 + Math.sin(p.ph)*0.45;
+    ctx.globalAlpha = p.a * (cfg.kind === 'firefly' || cfg.kind === 'spark' || cfg.kind === 'mote' ? tw : 1);
+    ctx.fillStyle = cfg.color;
+    switch(cfg.kind){
+      case 'rain': {
+        ctx.strokeStyle = cfg.color; ctx.lineWidth = 1.1;
+        ctx.globalAlpha = p.a*0.8;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 3, p.y - 14*p.s); ctx.stroke();
+        break;
+      }
+      case 'snow': {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.1 + p.s, 0, 7); ctx.fill();
+        break;
+      }
+      case 'leaf': {
+        ctx.globalAlpha = p.a*0.85;
+        ctx.beginPath(); ctx.ellipse(p.x, p.y, 3*p.s, 1.4*p.s, p.ph, 0, 7); ctx.fill();
+        break;
+      }
+      case 'ember':
+      case 'spark': {
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 6*p.s);
+        g.addColorStop(0, cfg.color); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 6*p.s, 0, 7); ctx.fill();
+        break;
+      }
+      case 'bubble': {
+        ctx.globalAlpha = p.a*0.5;
+        ctx.strokeStyle = cfg.color; ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 2 + p.s*2, 0, 7); ctx.stroke();
+        break;
+      }
+      case 'void': {
+        ctx.globalAlpha = p.a*0.5;
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.6 + p.s, 0, 7); ctx.fill();
+        break;
+      }
+      default: {
+        ctx.beginPath(); ctx.arc(p.x, p.y, 1.4*p.s, 0, 7); ctx.fill();
+      }
+    }
+  }
+  ctx.restore();
+  if(lightning > 0){
+    ctx.fillStyle = `rgba(200,225,255,${(lightning*0.35).toFixed(3)})`;
+    ctx.fillRect(0,0,W,H);
+  }
+}
+
 function render(t){
   if(!world) return;
   if(mode3d && view3d){
@@ -564,6 +654,7 @@ function render(t){
   drawPlayer(t);
   combat.draw(ctx, cam, span, t);
   ctx.restore();
+  drawWeather();
   drawPrompt();
   drawVignette(t);
 }

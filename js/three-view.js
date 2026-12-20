@@ -59,6 +59,7 @@ export class ThreeView {
 
     this.buildWorld();
     this.buildPlayer();
+    this.buildWeather();
     this.resize();
   }
 
@@ -215,6 +216,56 @@ export class ThreeView {
     for(const g of this.poiMeshes || []) this.scene.remove(g);
     this.poiMeshes = [];
     this.buildPois();
+  }
+
+  buildWeather(){
+    if(this.weather) { this.scene.remove(this.weather); }
+    const kind = (this.world.weather && this.world.weather().kind) || 'mote';
+    const count = 260;
+    const pos = new Float32Array(count * 3);
+    this.weatherVel = new Float32Array(count);
+    for(let i=0;i<count;i++){
+      pos[i*3] = (Math.random()-0.5) * 60;
+      pos[i*3+1] = Math.random() * 18;
+      pos[i*3+2] = (Math.random()-0.5) * 60;
+      this.weatherVel[i] = 0.5 + Math.random();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const col = new THREE.Color((this.world.weather && this.world.weather().color) || '#dfe9ff');
+    const mat = new THREE.PointsMaterial({ color: col, size: kind === 'rain' ? 0.08 : 0.12, transparent: true, opacity: kind === 'rain' ? 0.5 : 0.75 });
+    this.weather = new THREE.Points(geo, mat);
+    this.weatherKind = kind;
+    this.scene.add(this.weather);
+  }
+
+  updateWeather3D(dt){
+    if(!this.weather) return;
+    const pos = this.weather.geometry.attributes.position;
+    const arr = pos.array;
+    const kind = this.weatherKind;
+    const down = kind === 'rain' ? 16 : kind === 'snow' ? 1.6 : kind === 'leaf' ? 1.2 : -1.4;
+    for(let i=0;i<arr.length;i+=3){
+      arr[i+1] += down * dt * this.weatherVel[i/3|0];
+      if(kind === 'rain' || kind === 'snow' || kind === 'leaf') arr[i] += 0.6 * dt;
+      if(arr[i+1] < 0){ arr[i+1] = 16; arr[i] = (Math.random()-0.5)*60; arr[i+2] = (Math.random()-0.5)*60; }
+      if(arr[i+1] > 20){ arr[i+1] = 0.2; arr[i] = (Math.random()-0.5)*60; arr[i+2] = (Math.random()-0.5)*60; }
+    }
+    pos.needsUpdate = true;
+  }
+
+  dispose(){
+    try{
+      if(this.weather){ this.scene.remove(this.weather); this.weather.geometry.dispose(); this.weather.material.dispose(); }
+      this.scene.traverse(o=>{ if(o.geometry) o.geometry.dispose?.(); if(o.material) (Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose?.()); });
+      this.renderer.dispose();
+      if(this.ehpMap) for(const [,b] of this.ehpMap) b.remove();
+      for(const n of [] ) {}
+    }catch(e){}
+    this.enemyMeshes && this.enemyMeshes.clear();
+    this.ehpMap && this.ehpMap.clear();
+    if(this.dmgLayer) this.dmgLayer.innerHTML = '';
+    if(this.ehpLayer) this.ehpLayer.innerHTML = '';
   }
 
   buildPlayer(){
@@ -462,6 +513,7 @@ export class ThreeView {
     this.updateEffects(dt);
     this.syncDamageNumbers(combat);
     this.syncEnemyBars(combat);
+    this.updateWeather3D(dt);
     this.renderer.render(this.scene, this.camera);
   }
 }

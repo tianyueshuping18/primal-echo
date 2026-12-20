@@ -54,6 +54,33 @@ export const CHAPTER_MAP = Object.fromEntries(Object.entries(CHAPTERS).map(([id,
   return [id, { theme: c.theme, seed: c.seed, name: c.name, boss: c.boss.name, npcs: npcList }];
 }));
 
+export const WEATHER = {
+  meadow: { kind:'firefly', color:'#ffe9b8', count:22, speed:14 },
+  crag:   { kind:'dust',    color:'#d8c79b', count:18, speed:22 },
+  tide:   { kind:'bubble',  color:'#9fd8ff', count:20, speed:-18 },
+  ember:  { kind:'ember',   color:'#ff9a5c', count:30, speed:-34 },
+  frost:  { kind:'snow',    color:'#eaf6ff', count:40, speed:26 },
+  storm:  { kind:'rain',    color:'#a9c8ff', count:46, speed:340 },
+  verdant:{ kind:'leaf',    color:'#b6e87a', count:22, speed:20 },
+  sky:    { kind:'mote',    color:'#dfe9ff', count:26, speed:10 },
+  void:   { kind:'void',    color:'#8a6ad8', count:20, speed:-8 },
+  aether: { kind:'spark',   color:'#ffe0a3', count:30, speed:-16 },
+};
+
+// 每主题的杂兵构成
+const MOB_POOL = {
+  meadow: [['slime_pyro','slime_hydro','wanderer'], ['archer','wanderer','slime_dendro'], ['shaman','slime_hydro'], ['wanderer','wanderer','archer']],
+  crag:   [['golem','wanderer'], ['golem','archer','slime_dendro'], ['shaman','golem'], ['wanderer','archer','wanderer']],
+  tide:   [['slime_hydro','hound'], ['slime_hydro','shaman','hound'], ['archer','slime_hydro'], ['wanderer','hound','slime_hydro']],
+  ember:  [['slime_pyro','golem'], ['slime_pyro','shaman'], ['wanderer','slime_pyro','archer'], ['golem','slime_pyro']],
+  frost:  [['archer','wanderer'], ['shaman','archer','hound'], ['wanderer','wanderer','archer'], ['slime_hydro','archer']],
+  storm:  [['shaman','shaman'], ['hound','archer','shaman'], ['wanderer','shaman'], ['slime_hydro','wanderer','archer']],
+  verdant:[['slime_dendro','wanderer'], ['slime_dendro','shaman'], ['archer','slime_dendro','hound'], ['golem','slime_dendro']],
+  sky:    [['golem','archer'], ['golem','golem'], ['wanderer','archer','golem'], ['shaman','golem']],
+  void:   [['shaman','hound','shaman'], ['hound','hound','archer'], ['golem','shaman'], ['wanderer','shaman','hound']],
+  aether: [['golem','shaman','archer'], ['hound','wanderer','slime_hydro'], ['shaman','golem','slime_pyro'], ['archer','hound','golem']],
+};
+
 export class World {
   constructor(seed = MAP.seedDefault, theme = 'meadow', chapter = 1){
     this.chapter = chapter;
@@ -176,21 +203,14 @@ export class World {
     P.push({ type:'boss', tx:midX, ty:bossY, name:this.cfg.boss, id:'boss' });
     P.push({ type:'npc', npc:'mo', tx:midX+3, ty:bossY+2, name:'墨', id:'npc_mo' });
     // 敌人营地
-    const kindsMob = [
-      ['slime_pyro','slime_pyro','wanderer'],
-      ['slime_hydro','archer','slime_hydro'],
-      ['slime_dendro','wanderer','wanderer'],
-      ['archer','shaman'],
-      ['slime_pyro','slime_hydro','slime_dendro','shaman'],
-      ['wanderer','golem','archer'],
-      ['slime_hydro','shaman','golem'],
-      ['slime_dendro','archer','hound'],
-    ];
+    const kindsMob = MOB_POOL[this.theme] || MOB_POOL.meadow;
     kindsMob.forEach((group,n)=>{
       const s = this.findSpot(midX, midY, 10, 29);
       S.push({ id:'g'+n, tx:s.x, ty:s.y, group, alive:true, respawnAt:0 });
     });
   }
+
+  weather(){ return WEATHER[this.theme] || WEATHER.meadow; }
 
   paletteFor(tt){
     const p = this.pal;

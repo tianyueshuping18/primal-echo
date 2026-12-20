@@ -79,6 +79,10 @@ export class Combat {
         if(cfg.name) b.name = cfg.name;
         if(cfg.elem) b.elem = cfg.elem;
         if(ELEMENTS[cfg.elem]) b.color = ELEMENTS[cfg.elem].color;
+        const ch = this.world.chapter || 1;
+        const hpMul = 1 + 0.38 * (ch - 1), atkMul = 1 + 0.26 * (ch - 1);
+        b.maxHp = Math.round(b.maxHp * hpMul); b.hp = b.maxHp;
+        b.atk = Math.round(b.atk * atkMul);
       }
     }
     return b;
