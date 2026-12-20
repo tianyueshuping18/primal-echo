@@ -176,11 +176,11 @@ function boot(){
     teleport: (wp)=>{ player.x = (wp.tx+0.5)*world.ts; player.y = (wp.ty+0.5)*world.ts + 24; healAll(); },
     switchChapter,
     startTrial, endTrial, startRecall,
-    spawnPractice: ()=>{
-      const e1 = combat.spawnEnemy('slime_pyro', player.x + 70, player.y + 10);
-      const e2 = combat.spawnEnemy('slime_hydro', player.x - 70, player.y + 10);
-      [e1,e2].forEach(e=>{ if(e){ e.maxHp = 4000; e.hp = 4000; e.atk = 0; e.atkCd = 99; } });
-      toast('练习假人已就位：先用水挂湿，再用火触发蒸发', 3200);
+    spawnPractice: (pair)=>{
+      const [a, b] = Array.isArray(pair) ? pair : ['hydro', 'pyro'];
+      combat.spawnDummy(a, player.x - 70, player.y + 10);
+      combat.spawnDummy(b, player.x + 70, player.y + 10);
+      toast(`练习假人已就位：先 ${ELEMENTS[b].name} 再 ${ELEMENTS[a].name} 试试`, 3200);
     },
     get trial(){ return trial; },
     get chapter(){ return state.chapter },

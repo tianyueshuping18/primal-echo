@@ -1047,7 +1047,11 @@ function panelCodex(panel){
         }).join('');
       const n = Object.keys(state.reactionsSeen).length;
       return rows + `<div class="mini" style="margin-top:8px;color:#8fa6c6">已发现 ${n} 种反应，首次触发各奖励 💎20</div>
-        <button class="btn" id="btnPractice" style="margin-top:10px">召唤练习假人（火 / 水）</button>`;
+        <div class="mini" style="margin-top:10px">召唤练习假人：</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap;margin-top:6px">
+          ${[['hydro','pyro','蒸发'],['cryo','pyro','融化'],['cryo','electro','超导'],['electro','hydro','感电'],['pyro','electro','超载'],['dendro','hydro','绽放']]
+            .map(([a,b,n])=>`<button class="btn ghost" data-practice="${a},${b}" style="padding:5px 10px;font-size:11px">${n}</button>`).join('')}
+        </div>`;
     },
   };
   let cur = '敌人';
@@ -1063,9 +1067,11 @@ function panelCodex(panel){
   panel.appendChild(body);
   render();
   panel.addEventListener('click', (e)=>{
-    if(e.target && e.target.id === 'btnPractice'){
+    const btn = e.target && e.target.closest && e.target.closest('[data-practice]');
+    if(btn){
+      const pair = btn.getAttribute('data-practice').split(',');
       closePanel();
-      G?.spawnPractice?.();
+      G?.spawnPractice?.(pair);
     }
   });
 }

@@ -72,6 +72,16 @@ export class Combat {
     return e;
   }
 
+  spawnDummy(elem, x, y){
+    const e = this.spawnEnemy('wanderer', x, y);
+    if(!e) return null;
+    e.name = (ELEMENTS[elem]?.name || '') + '木桩';
+    e.elem = elem;
+    e.color = ELEMENTS[elem]?.color || '#c8a37a';
+    e.maxHp = 5000; e.hp = 5000; e.atk = 0; e.atkCd = 999; e.dummy = true;
+    return e;
+  }
+
   spawnProp(p){
     const e = {
       id: 'prop_'+p.id, type:'prop', prop:true, name: p.kind === 'ore' ? '矿脉' : '木箱',
