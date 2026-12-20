@@ -198,6 +198,25 @@ export class ThreeView {
           const light = new THREE.PointLight(0xffd98a, 1.4, 6);
           light.position.y = 1.7; g.add(light);
         }
+      } else if(p.type === 'plate'){
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 18),
+          new THREE.MeshBasicMaterial({ color: p.active ? 0xffe9b8 : 0x6f7f95, transparent: true, opacity: p.active ? 0.85 : 0.5 }));
+        disc.position.y = 0.05; g.add(disc);
+        if(p.active){ const l = new THREE.PointLight(0xffe9b8, 0.8, 4); l.position.y = 0.4; g.add(l); }
+      } else if(p.type === 'gate'){
+        const mat = new THREE.MeshLambertMaterial({ color: p.open ? 0x5a7f9e : 0x3a4657 });
+        [-0.9, 0.9].forEach(dx => {
+          const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.2, 0.32), mat);
+          pillar.position.set(dx, 1.1, 0); g.add(pillar);
+        });
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.28, 0.34), mat);
+        beam.position.y = 2.25; g.add(beam);
+        if(p.open){
+          const portal = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.9),
+            new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.28, side: THREE.DoubleSide }));
+          portal.position.y = 1.05; g.add(portal);
+          const l = new THREE.PointLight(0x8fd8ff, 1.1, 6); l.position.y = 1.4; g.add(l);
+        }
       } else if(p.type === 'chest'){
         if(p.opened){ continue; }
         const box = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.36, 0.4),
