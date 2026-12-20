@@ -414,7 +414,14 @@ export class Combat {
 
   gainEnergy(id, n){
     const rb = resonanceBonus();
-    this.energy[id] = Math.min(120, (this.energy[id]||0) + n * (1 + rb.energy));
+    const def = CHAR_BY_ID[id];
+    const before = this.energy[id] || 0;
+    this.energy[id] = Math.min(120, before + n * (1 + rb.energy));
+    if(def && before < def.burst.cost && this.energy[id] >= def.burst.cost){
+      this.energyReady = this.energyReady || {};
+      if(!this.energyReady[id]){ this.energyReady[id] = true; sfx.reaction('充能'); }
+    }
+    if(this.energy[id] < (def?.burst.cost || 60)) this.energyReady = Object.assign(this.energyReady || {}, { [id]: false });
   }
 
   skillVfx(player, def, sk){
@@ -712,7 +719,17 @@ export class Combat {
     const id = activeId();
     const st = statsOf(id);
     let dmg = amount * (1 - st.def/(st.def+520));
-    if(this.playerShield > 0){ this.playerShield = Math.max(0, this.playerShield - 0.12); dmg *= 0.45; }
+    if(this.playerShield > 0){
+      const before = this.playerShield;
+      this.playerShield = Math.max(0, this.playerShield - 0.12);
+      dmg *= 0.45;
+      if(before > 0 && this.playerShield <= 0.001){
+        this.ring(this.playerRef?.x ?? 0, this.playerRef?.y ?? 0, 70, '#ffd166', 0.45);
+        this.pushNumber(this.playerRef?.x ?? 0, (this.playerRef?.y ?? 0) - 50, '护盾破碎', '#ffd166', false, 1);
+        this.shake = Math.max(this.shake, 4);
+        sfx.hit('geo', false);
+      }
+    }
     const frac = dmg / st.hp;
     const cur = hpOf(id);
     setHp(id, Math.max(0, cur - frac));

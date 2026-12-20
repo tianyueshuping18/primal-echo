@@ -349,6 +349,9 @@ export class ThreeView {
       new THREE.MeshPhongMaterial({ color: 0xdfe8f5, shininess: 90 }));
     this.weaponMesh.position.set(0.3, 0.8, 0.1);
     this.weaponMesh.rotation.z = -0.3; g.add(this.weaponMesh);
+    this.shieldMesh = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.18, side: THREE.DoubleSide }));
+    this.shieldMesh.position.y = 0.7; this.shieldMesh.visible = false; g.add(this.shieldMesh);
     this.elemRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 6, 24),
       new THREE.MeshBasicMaterial({ color: 0x66e0b0, transparent: true, opacity: 0.55 }));
     this.elemRing.rotation.x = Math.PI/2; this.elemRing.position.y = 0.05; g.add(this.elemRing);
@@ -588,6 +591,15 @@ export class ThreeView {
     const smooth = 1 - Math.exp(-9 * dt);
     this.camera.position.lerp(target, smooth);
     this.camera.lookAt(px, 1.15, pz);
+    if(this.shieldMesh){
+      const sh = this._shield || 0;
+      this.shieldMesh.visible = sh > 0.01;
+      if(sh > 0.01){
+        this.shieldMesh.material.opacity = 0.10 + sh * 0.6;
+        const s2 = 1 + Math.sin(performance.now()/300) * 0.03;
+        this.shieldMesh.scale.setScalar(s2);
+      }
+    }
     if(this.elemRing){
       const t = performance.now()/1000;
       this.elemRing.scale.setScalar(1 + Math.sin(t*2.4)*0.06);
@@ -623,6 +635,13 @@ export class ThreeView {
   }
 
   render(dt, { player, combat, camYaw, camPitch, moving, def }){
+    this._shield = combat.playerShield || 0;
+    const energyFrac = (combat.energy?.[def?.id] || 0) / (def?.burst?.cost || 60);
+    if(this.elemRing){
+      const full = energyFrac >= 1;
+      this.elemRing.material.color.setHex(full ? 0xffe9b8 : ELEM_HEX[def?.elem] ?? 0x66e0b0);
+      this.elemRing.material.opacity = full ? 0.85 : 0.5;
+    }
     if(combat.attackAt && this.weaponMesh){
       const k = Math.max(0, 1 - (performance.now() - combat.attackAt) / 240);
       this.weaponMesh.rotation.z = -0.3 - k * 1.5;
