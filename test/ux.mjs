@@ -187,7 +187,6 @@ const KEY_ACTS = [
   ['burst',   '爆发「Q」'],
   ['dodge',   '闪避「闪」'],
   ['interact','互动「F」'],
-  ['heavy',   '重击「重」'],
   ['more',    '更多「⋯」'],
 ];
 
@@ -228,7 +227,7 @@ async function auditViewport(page, vp, tag){
   const m = await page.evaluate(()=>{
     const U = window.__ux;
     const btn = {};
-    for(const k of ['attack','skill','burst','dodge','interact','heavy','more']) btn[k] = U.rectOf(`[data-act="${k}"]`);
+    for(const k of ['attack','skill','burst','dodge','interact','more']) btn[k] = U.rectOf(`[data-act="${k}"]`);
     document.getElementById('moreMenu')?.classList.remove('hidden');   // 展开 ⋯ 菜单才能量到真实尺寸
     const moreMenuItems = [...document.querySelectorAll('#moreMenu .act')].map(e=>{
       const r = e.getBoundingClientRect();

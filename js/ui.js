@@ -11,7 +11,7 @@ import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
 import { CHAPTERS, CHAPTER_COUNT } from './chapters.js';
 const NPCS = Object.fromEntries(Object.values(CHAPTERS).flatMap(c=> Object.entries(c.npcs || {})).map(([id,n])=> [id, n]));
 import { sfx, setAudio, audioOn, setVolume, audioVolume, setBusVolume } from './audio.js';
-import { el, $, fmt, clamp, toast, isTouch, store } from './util.js';
+import { el, $, fmt, clamp, toast, isTouch, store, haptic } from './util.js';
 import { SAVE_KEY } from './state.js';
 
 let G = null;
@@ -44,6 +44,26 @@ export function initUI(game){
     if(act === 'map')   openPanel('map');
     if(act === 'menu')  openPanel('menu');
   };
+  // 主攻按钮：长按 350ms = 重击，短按 = 普攻
+  const atkBtn = document.getElementById('btnAttackBig');
+  if(atkBtn){
+    let holdT = null, held = false;
+    const start = (e)=>{
+      e.preventDefault();
+      held = false;
+      holdT = setTimeout(()=>{ held = true; G.onHeavy?.(); haptic?.(18); }, 350);
+    };
+    const end = (e)=>{
+      e.preventDefault();
+      if(holdT) clearTimeout(holdT);
+      holdT = null;
+      if(!held) G.onAttack?.();
+    };
+    atkBtn.addEventListener('pointerdown', start);
+    atkBtn.addEventListener('pointerup', end);
+    atkBtn.addEventListener('pointercancel', ()=>{ if(holdT) clearTimeout(holdT); holdT = null; });
+    atkBtn.addEventListener('pointerleave', ()=>{ if(holdT) clearTimeout(holdT); holdT = null; });
+  }
   $('#actions')?.addEventListener('click', actHandler);
   $('#moreMenu')?.addEventListener('click', actHandler);
 }
@@ -530,6 +550,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnCache" style="padding:6px 12px;font-size:12px">离线缓存：—</button>
         <button class="btn ghost" id="btnFont" style="padding:6px 12px;font-size:12px">字号：中</button>
         <button class="btn ghost" id="btnContrast" style="padding:6px 12px;font-size:12px">高对比：关</button>
+        <button class="btn ghost" id="btnStick" style="padding:6px 12px;font-size:12px">摇杆灵敏度：中</button>
         <button class="btn ghost" id="btn3dInfo" style="padding:6px 12px;font-size:12px">3D 状态：—</button>
         <button class="btn ghost" id="btnDiag" style="padding:6px 12px;font-size:12px">复制诊断信息</button>
       </div>
@@ -584,6 +605,19 @@ function panelMenu(panel){
     d3.onclick = ()=>{
       const i2 = G.get3dInfo();
       toast(`3D：want=${i2.wanted} active=${i2.active} webgl=${i2.hasWebGL}${i2.error ? ' err=' + i2.error : ''}`, 3600);
+    };
+  }
+  const stBtn = panel.querySelector('#btnStick');
+  if(stBtn){
+    const label = { low:'低', mid:'中', high:'高' };
+    stBtn.textContent = '摇杆灵敏度：' + (label[state.settings?.stick] || '中');
+    stBtn.onclick = ()=>{
+      const order = ['low','mid','high'];
+      state.settings = state.settings || {};
+      state.settings.stick = order[(order.indexOf(state.settings.stick || 'mid') + 1) % order.length];
+      save(); G?.refreshStick?.();
+      stBtn.textContent = '摇杆灵敏度：' + label[state.settings.stick];
+      sfx.ui();
     };
   }
   const hcBtn = panel.querySelector('#btnContrast');

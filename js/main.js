@@ -45,6 +45,7 @@ const chamber = { active:false, stage:0, back:{ x:0, y:0 } };
 
 function resize(){
   W = window.innerWidth; H = window.innerHeight;
+  try{ refreshStickTuning(); }catch(e){}
   const q = (state.settings && state.settings.quality) || 'high';
   const cap = q === 'low' ? 1 : q === 'mid' ? 1.5 : 2;
   DPR = Math.min(cap, window.devicePixelRatio || 1);
@@ -113,7 +114,7 @@ async function init3D(){
     canvas.parentNode.insertBefore(c, canvas);
     canvas.style.display = 'none';
     view3d = new ThreeViewClass(c, world);
-    bindPointer(c);
+    bindInput(c);
     c.addEventListener('webglcontextlost', ()=>{ fallbackTo2D('显卡上下文丢失，已切回 2D'); }, false);
     mode3d = true;
     document.body.classList.add('mode3d');
@@ -505,116 +506,123 @@ window.addEventListener('keyup', e=> keys.delete(e.code));
 
 // 触摸摇杆
 const stick = document.getElementById('stick'), knob = document.getElementById('knob');
-const stickState = { active:false, id:null, dx:0, dy:0, ox:0, oy:0, vecX:0, vecY:0 };
-const STICK_R = 58;
-function inStickZone(e){
-  return e.clientX < W * 0.5 && e.clientY > H * 0.5;
+// ── 输入：固定底座摇杆 + 右侧拖拽视角 + 点按攻击 ─────────────
+const stickState = { active:false, id:null, bx:0, by:0, vx:0, vy:0 };
+let STICK_R = 64;
+let STICK_DEAD = 0.12;
+function refreshStickTuning(){
+  const sens = state.settings?.stick || 'mid';
+  STICK_R = Math.round(clamp(H * 0.145, 52, 84));
+  STICK_DEAD = sens === 'high' ? 0.12 : sens === 'low' ? 0.18 : 0.15;
 }
-function stickBegin(e){
-  const rect = stick.getBoundingClientRect();
-  stickState.active = true;
-  stickState.id = e.pointerId ?? null;
-  stickState.ox = e.clientX; stickState.oy = e.clientY;
-  stickState.dx = 0; stickState.dy = 0; stickState.vecX = 0; stickState.vecY = 0;
-  stick.style.left = (e.clientX - rect.width/2) + 'px';
-  stick.style.top = (e.clientY - rect.height/2) + 'px';
-  stick.style.bottom = 'auto';
-  stick.style.opacity = '1';
-  knob.style.transform = '';
-}
-function stickUpdate(e){
-  if(!stickState.active) return;
-  let dx = e.clientX - stickState.ox, dy = e.clientY - stickState.oy;
-  const m = Math.hypot(dx, dy) || 1;
-  const k = Math.min(1, STICK_R / m);
-  stickState.dx = dx * k; stickState.dy = dy * k;
-  stickState.vecX = dx / m * Math.min(1, m / STICK_R);
-  stickState.vecY = dy / m * Math.min(1, m / STICK_R);
-  knob.style.transform = `translate(${stickState.dx}px,${stickState.dy}px)`;
-}
-function stickFinish(){
-  stickState.active = false; stickState.dx = 0; stickState.dy = 0;
-  stickState.vecX = 0; stickState.vecY = 0;
-  knob.style.transform = '';
-  stick.style.opacity = '0.55';
-}
-function stickStart(e){
-  if(!isTouch || isPanelOpen()) return;
-  const t = e.changedTouches ? e.changedTouches[0] : e;
-  const rect = stick.getBoundingClientRect();
-  stickState.active = true; stickState.id = e.pointerId ?? null;
-  stickState.ox = rect.left + rect.width/2; stickState.oy = rect.top + rect.height/2;
-  stickMove(e);
-}
-function stickMove(e){
-  if(!stickState.active) return;
-  if(e.pointerId != null && stickState.id != null && e.pointerId !== stickState.id) return;
-  const t = e.changedTouches ? e.changedTouches[0] : e;
-  let dx = t.clientX - stickState.ox, dy = t.clientY - stickState.oy;
-  const m = Math.hypot(dx,dy) || 1, lim = 46;
-  const k = Math.min(1, lim/m);
-  stickState.dx = dx*k; stickState.dy = dy*k;
-  knob.style.transform = `translate(${stickState.dx}px,${stickState.dy}px)`;
-}
-function stickEnd(){
-  stickState.active = false; stickState.dx = 0; stickState.dy = 0;
-  knob.style.transform = '';
-}
-
-
-// 指针：拖动转视角（含俯仰）、点按攻击、滚轮/双指缩放。2D 与 3D 画布共用同一套。
 const dragState = { active:false, moved:false, id:null, x:0, y:0, lx:0, ly:0 };
 let pinchDist = 0;
 
-function bindPointer(target){
-  target.addEventListener('pointerdown', e=>{
+function stickBase(){
+  const r = stick.getBoundingClientRect();
+  return { x: r.left + r.width/2, y: r.top + r.height/2 };
+}
+function stickBegin(x, y, id){
+  const b = stickBase();
+  // 混合模式：按在摇杆附近用固定底座；按在左下角其它位置则把底座挪到手指处（跟手）
+  const nearBase = Math.hypot(x - b.x, y - b.y) < 110;
+  stickState.active = true; stickState.id = id ?? null;
+  stickState.bx = nearBase ? b.x : x;
+  stickState.by = nearBase ? b.y : y;
+  if(!nearBase){
+    const r = stick.getBoundingClientRect();
+    stick.style.left = (x - r.width/2) + 'px';
+    stick.style.top = (y - r.height/2) + 'px';
+    stick.style.bottom = 'auto';
+  }
+  stickState.vx = 0; stickState.vy = 0;
+  stick.style.opacity = '1';
+  stick.classList.add('on');
+  knob.style.transform = 'translate(0px,0px)';
+  haptic(6);
+  stickMove(x, y);
+}
+function stickMove(x, y){
+  if(!stickState.active) return;
+  const dx = x - stickState.bx, dy = y - stickState.by;
+  const m = Math.hypot(dx, dy);
+  const k = m > STICK_R ? STICK_R / m : 1;
+  knob.style.transform = `translate(${(dx*k).toFixed(1)}px,${(dy*k).toFixed(1)}px)`;
+  const mag = Math.min(1, m / STICK_R);
+  if(mag < STICK_DEAD){ stickState.vx = 0; stickState.vy = 0; return; }
+  const amp = Math.pow((mag - STICK_DEAD) / (1 - STICK_DEAD), 1.3);
+  stickState.vx = (dx / (m || 1)) * amp;
+  stickState.vy = (dy / (m || 1)) * amp;
+}
+function stickEnd(){
+  stickState.active = false; stickState.vx = 0; stickState.vy = 0;
+  knob.style.transform = '';
+  stick.classList.remove('on');
+  stick.style.opacity = '';
+}
+function inStickZone(x, y){ return x < W * 0.5 && y > H * 0.5; }
+
+function bindInput(target){
+  const isTouchOnly = ('ontouchstart' in window) && !window.PointerEvent;
+  const pt = (e)=>{
+    const t = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]) || e;
+    return { x: t.clientX, y: t.clientY, id: (t.identifier != null ? t.identifier : e.pointerId) ?? 0 };
+  };
+
+  const onDown = (e)=>{
     unlockAudio();
     if(isPanelOpen() || !started) return;
-    if(e.pointerType === 'touch' && inStickZone(e)){ stickBegin(e); return; }
-    dragState.active = true; dragState.moved = false; dragState.id = e.pointerId ?? null;
-    dragState.x = dragState.lx = e.clientX;
-    dragState.y = dragState.ly = e.clientY;
-    target.setPointerCapture?.(e.pointerId);
-  });
-
-  target.addEventListener('pointermove', e=>{
-    if(stickState.active){ stickUpdate(e); return; }
-    if(!dragState.active) return;
-    if(dragState.id != null && e.pointerId != null && e.pointerId !== dragState.id) return;
-    const total = Math.hypot(e.clientX - dragState.x, e.clientY - dragState.y);
+    const p = pt(e);
+    if(inStickZone(p.x, p.y)){ stickBegin(p.x, p.y, p.id); e.preventDefault?.(); return; }
+    dragState.active = true; dragState.moved = false; dragState.id = p.id;
+    dragState.x = dragState.lx = p.x; dragState.y = dragState.ly = p.y;
+  };
+  const onMove = (e)=>{
+    const p = pt(e);
+    if(stickState.active){ stickMove(p.x, p.y); e.preventDefault?.(); return; }
+    if(!dragState.active || (dragState.id != null && p.id !== dragState.id)) return;
+    const total = Math.hypot(p.x - dragState.x, p.y - dragState.y);
     if(!dragState.moved && total > 12) dragState.moved = true;
     if(dragState.moved){
-      camYaw -= (e.clientX - dragState.lx) * 0.0075;
+      camYaw -= (p.x - dragState.lx) * 0.0075;
       camYaw = Math.atan2(Math.sin(camYaw), Math.cos(camYaw));
-      camPitch = clamp(camPitch + (e.clientY - dragState.ly) * 0.003, 0.2, 0.95);
-      dragState.lx = e.clientX; dragState.ly = e.clientY;
+      camPitch = clamp(camPitch + (p.y - dragState.ly) * 0.003, 0.2, 0.95);
+      dragState.lx = p.x; dragState.ly = p.y;
     }
-  });
-
-  target.addEventListener('pointerup', e=>{
-    if(stickState.active){ stickFinish(); return; }
+  };
+  const onUp = (e)=>{
+    const p = pt(e);
+    if(stickState.active){ stickEnd(); return; }
     if(!dragState.active) return;
     const wasDrag = dragState.moved;
     dragState.active = false;
-    if(wasDrag) return;                       // 拖动过就不算点击
-    if(isPanelOpen() || !started) return;
+    if(wasDrag || isPanelOpen() || !started) return;
     doAttack();
-    const dx = e.clientX - W/2, dy = e.clientY - H/2;
+    const dx = p.x - W/2, dy = p.y - H/2;
     const ca = Math.cos(camYaw), sa = Math.sin(camYaw);
     player.face = Math.atan2(dy*ca + dx*sa, dx*ca - dy*sa);
-  });
+  };
 
-  target.addEventListener('pointercancel', ()=>{ dragState.active = false; stickFinish(); });
+  if(isTouchOnly){
+    target.addEventListener('touchstart', onDown, { passive:false });
+    target.addEventListener('touchmove', onMove, { passive:false });
+    target.addEventListener('touchend', onUp, { passive:true });
+    target.addEventListener('touchcancel', ()=>{ stickEnd(); dragState.active = false; }, { passive:true });
+  } else {
+    target.addEventListener('pointerdown', onDown);
+    target.addEventListener('pointermove', (e)=>{ if(stickState.active) e.preventDefault?.(); onMove(e); });
+    target.addEventListener('pointerup', onUp);
+    target.addEventListener('pointercancel', ()=>{ stickEnd(); dragState.active = false; });
+  }
 
-  target.addEventListener('wheel', e=>{
-    e.preventDefault();
-    camZoom = clamp(camZoom - e.deltaY * 0.0012, 0.8, 1.9);
-  }, { passive:false });
+  // 滚轮缩放（桌面）
+  target.addEventListener('wheel', (e)=>{ e.preventDefault(); camZoom = clamp(camZoom - e.deltaY * 0.0012, 0.8, 1.9); }, { passive:false });
 
-  target.addEventListener('touchstart', e=>{
+  // 双指缩放
+  target.addEventListener('touchstart', (e)=>{
     if(e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
   }, { passive:true });
-  target.addEventListener('touchmove', e=>{
+  target.addEventListener('touchmove', (e)=>{
     if(e.touches.length === 2 && pinchDist){
       const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
       camZoom = clamp(camZoom * (d / pinchDist), 0.8, 1.9);
@@ -623,7 +631,7 @@ function bindPointer(target){
   }, { passive:true });
   target.addEventListener('touchend', ()=>{ pinchDist = 0; }, { passive:true });
 }
-bindPointer(canvas);
+bindInput(canvas);
 
 function markTut(key){
   if(!state.flags.tut) state.flags.tut = {};
@@ -831,7 +839,7 @@ function update(dt, t){
   if(keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
   if(keys.has('KeyW') || keys.has('ArrowUp')) my -= 1;
   if(keys.has('KeyS') || keys.has('ArrowDown')) my += 1;
-  if(stickState.active){ mx += stickState.vecX; my += stickState.vecY; }
+  if(stickState.active){ mx += stickState.vx; my += stickState.vy; }
   const m = Math.hypot(mx,my);
   player.moving = m > 0.12;
   if(player.moving){ markTut('move'); idleT = 0; } else idleT += dt;

@@ -46,7 +46,7 @@ export function newState(seed=20261220){
     reactionsSeen: {},
     side: {},
     trial: { best: 0, runs: 0 },
-    settings: { quality: 'high', reduceMotion: false, fontSize: 'm', contrast: 'normal' },
+    settings: { quality: 'high', reduceMotion: false, fontSize: 'm', contrast: 'normal', stick: 'mid' },
     weapons: ['w1','w2'],
     materials: { crystal: 0, revive: 1, healFood: 2, guardFood: 1 },
     weaponRef: { w1:1, w2:1 },
@@ -88,7 +88,7 @@ export function load(){
   state.reactionsSeen = Object.assign({}, raw.reactionsSeen || {});
   state.side = Object.assign({}, raw.side || {});
   state.trial = Object.assign({ best: 0, runs: 0 }, raw.trial || {});
-  state.settings = Object.assign({ quality: 'high', reduceMotion: false, fontSize: 'm', contrast: 'normal' }, raw.settings || {});
+  state.settings = Object.assign({ quality: 'high', reduceMotion: false, fontSize: 'm', contrast: 'normal', stick: 'mid' }, raw.settings || {});
   state.weapons = Array.isArray(raw.weapons) ? raw.weapons.slice() : ['w1','w2'];
   state.weaponRef = Object.assign({}, raw.weaponRef || {});
   state.materials = Object.assign({ crystal: 0, revive: 1, healFood: 2, guardFood: 1 }, raw.materials || {});

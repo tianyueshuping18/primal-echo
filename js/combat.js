@@ -283,15 +283,42 @@ export class Combat {
   slash(x, y, ang, color, r=60){ this.effects.push({ kind:'slash', x, y, ang, color, r, life:0.22, max:0.22 }); }
 
   // ── 玩家动作 ─────────────────────────────────────
-  targetNear(x, y, range){
-    let best=null, bd=range, fallback=null, fbd=range;
+  // 索敌评分：越近越优先，残血与精英加权（参考 MOBA 自动索敌规则）
+  // 索敌评分（BGI 规则：距离 0.5 / 残血 0.25 / 威胁 0.15 / 朝向 0.1），带滞回避免抖动
+  scoreTarget(e, x, y, range, face){
+    const d = dist({x,y}, e) - e.r;
+    const distScore = 1 - Math.min(1, d / range);
+    const hpScore = 1 - Math.max(0, Math.min(1, e.hp / e.maxHp));
+    const threat = e.boss ? 1 : (e.elite ? 0.7 : (e.ranged ? 0.55 : 0.3));
+    const ang = Math.atan2(e.y - y, e.x - x);
+    let diff = Math.abs(((ang - face + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI);
+    const faceScore = 1 - Math.min(1, diff / Math.PI);
+    const cone30 = Math.max(0, 1 - diff / (Math.PI/3));
+    const threatScore = e.boss ? 1.0 : (e.elite ? 0.6 : (e.ranged ? 0.5 : 0.35));
+    let score = distScore * 0.50 + hpScore * 0.20 + cone30 * 0.15 + threatScore * 0.15;
+    if(e.boss) score += 0.12;
+    return score;
+  }
+
+  pickTarget(x, y, range){
+    let best = null, bestScore = -Infinity, fallback = null, fbd = range;
+    const face = this.playerRef?.face ?? 0;
+    const cur = (this.lockTarget && !this.lockTarget.dead && dist({x,y}, this.lockTarget) <= range * 1.6) ? this.lockTarget : null;
     for(const e of this.enemies){
       if(e.dead) continue;
       const d = dist({x,y}, e) - e.r;
-      if(d < bd && !e.prop){ bd = d; best = e; }
-      if(d < fbd && e.prop){ fbd = d; fallback = e; }
+      if(e.prop){ if(d < fbd){ fbd = d; fallback = e; } continue; }
+      if(d > range) continue;
+      const score = this.scoreTarget(e, x, y, range, face);
+      if(score > bestScore){ bestScore = score; best = e; }
     }
+    // 保持制（NKG 建议）：旧目标只要还活着且在 1.6 倍射程内，就继续打
+    if(cur && cur !== best) return cur;
     return best || fallback;
+  }
+
+  targetNear(x, y, range){
+    return this.pickTarget(x, y, range);
   }
 
   normalAttack(player){
@@ -323,6 +350,8 @@ export class Combat {
     this.slash(player.x + Math.cos(ang)*30, player.y + Math.sin(ang)*30, ang, ELEMENTS[def.elem].color, ranged?44:(finisher?86:62));
     if(finisher) this.shake = Math.max(this.shake, 3.2);
     if(!t){ return null; }
+    this.lockTarget = t; this.lockT = 2.5;
+    this.lockT = 2.5;
     const mult = (ranged ? 0.88 : 0.92) * (finisher ? 1.75 : 1);
     const dmg = this.hitEnemy(t, { atk: st.atk, mult, elem: def.elem === 'geo' || def.elem === 'anemo' ? def.elem : def.elem, src:'attack' });
     this.gainEnergy(id, 1.2);
@@ -336,6 +365,8 @@ export class Combat {
     if((this.heavyCd || 0) > 0) return false;
     this.heavyCd = 1.15;
     this.attackAt = performance.now();
+    const heavyTarget = this.targetNear(player.x, player.y, 260);
+    if(heavyTarget){ this.lockTarget = heavyTarget; this.lockT = 2.5; player.face = Math.atan2(heavyTarget.y - player.y, heavyTarget.x - player.x); }
     const ang = player.face;
     this.slash(player.x + Math.cos(ang)*34, player.y + Math.sin(ang)*34, ang, ELEMENTS[def.elem].color, 96);
     this.ring(player.x, player.y, 96, ELEMENTS[def.elem].color, 0.36);
@@ -500,6 +531,7 @@ export class Combat {
     this.invuln = Math.max(0, this.invuln - dt);
     this.hitFlash = Math.max(0, this.hitFlash - dt);
     this.shake = Math.max(0, this.shake - dt*22);
+    if(this.lockT > 0){ this.lockT -= dt; if(this.lockT <= 0 || (this.lockTarget && this.lockTarget.dead)) this.lockTarget = null; }
     if(this.critPunch > 0) this.critPunch = Math.max(0, this.critPunch - dt*1.5);
     this.hitstop = Math.max(0, this.hitstop - dt);
     if(this.comboT > 0){ this.comboT -= dt; if(this.comboT <= 0) this.combo = 0; }
@@ -896,6 +928,20 @@ export class Combat {
       ctx.fillStyle = ELEMENTS[f.elem].color;
       ctx.beginPath(); ctx.arc(sx(f), sy(f), f.r, 0, 7); ctx.fill();
       ctx.globalAlpha = 1;
+    }
+
+    // 锁定圈：提示当前自动索敌目标
+    if(this.lockTarget && !this.lockTarget.dead){
+      const lt = this.lockTarget;
+      const lx = sx(lt), ly = sy(lt);
+      const pulse = 1 + Math.sin(performance.now()/180) * 0.06;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,225,150,.85)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.arc(lx, ly, (lt.r + 12) * pulse, 0, 7); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
     }
 
     // 敌人（按 y 排序，近处覆盖远处）

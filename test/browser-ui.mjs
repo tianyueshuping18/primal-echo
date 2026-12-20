@@ -104,19 +104,44 @@ try{
 
   // 浮动摇杆：左下角按下并拖动，角色应移动
   const before = await page.evaluate(()=> Math.round(window.__game.player.x));
-  await page.evaluate(()=>{
+  const base = await page.evaluate(()=>{
+    document.body.classList.add('touch');   // 桌面浏览器里模拟触屏设备
+    const st = document.getElementById('stick');
+    st.style.display = 'grid';
+    const r = st.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width/2), y: Math.round(r.top + r.height/2) };
+  });
+  await page.evaluate((b)=>{
     const cv = document.getElementById('game');
     const mk = (type, x, y)=> new PointerEvent(type, { pointerId: 7, pointerType:'touch', clientX:x, clientY:y, bubbles:true, cancelable:true, isPrimary:true });
-    cv.dispatchEvent(mk('pointerdown', 120, 300));
-    cv.dispatchEvent(mk('pointermove', 175, 300));
-  });
+    cv.dispatchEvent(mk('pointerdown', b.x, b.y));
+    cv.dispatchEvent(mk('pointermove', b.x + 60, b.y));
+  }, base);
   await sleep(900);
   const after = await page.evaluate(()=> Math.round(window.__game.player.x));
-  await page.evaluate(()=>{
+  await page.evaluate((b)=>{
     const cv = document.getElementById('game');
-    cv.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType:'touch', clientX:175, clientY:300, bubbles:true }));
+    cv.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType:'touch', clientX:b.x + 60, clientY:b.y, bubbles:true }));
+  }, base);
+  check(after > before + 10, '摇杆：底座拖动向右可移动角色', `${before} → ${after}（底座 ${base.x},${base.y}）`);
+
+  // 长按「攻」= 重击（350ms 阈值）
+  await page.evaluate(()=>{ window.__game.player.stamina = 100; window.__game.combat.heavyCd = 0; });
+  await page.evaluate(()=>{
+    const b = document.querySelector('[data-act="attack"]');
+    const r = b.getBoundingClientRect();
+    const mk = (t)=> new PointerEvent(t, { pointerId: 11, pointerType:'touch', clientX:r.x+r.width/2, clientY:r.y+r.height/2, bubbles:true, cancelable:true });
+    b.dispatchEvent(mk('pointerdown'));
   });
-  check(after > before + 10, '摇杆：左下角拖动可移动角色', `${before} → ${after}`);
+  await sleep(600);
+  await page.evaluate(()=>{
+    const b = document.querySelector('[data-act="attack"]');
+    const r = b.getBoundingClientRect();
+    b.dispatchEvent(new PointerEvent('pointerup', { pointerId: 11, pointerType:'touch', clientX:r.x+r.width/2, clientY:r.y+r.height/2, bubbles:true }));
+  });
+  await sleep(200);
+  const heavyUsed = await page.evaluate(()=> (window.__game.combat.heavyCd || 0) > 0);
+  check(heavyUsed, '长按「攻」触发重击');
 
   // 章节切换按钮（先假装第一章已完成）
   await page.evaluate(()=>{
