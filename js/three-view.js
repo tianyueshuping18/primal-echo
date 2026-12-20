@@ -182,6 +182,11 @@ export class ThreeView {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 6, 18),
           new THREE.MeshBasicMaterial({ color: 0x8fd8ff }));
         ring.rotation.x = Math.PI/2; ring.position.y = 0.06; g.add(ring);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.06, 7, 10, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0x8fd8ff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
+        beam.position.y = 3.4; g.add(beam);
+        const lamp = new THREE.PointLight(0x8fd8ff, 0.9, 7);
+        lamp.position.y = 1.4; g.add(lamp);
       } else if(p.type === 'totem'){
         const stone = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.5, 0.42),
           new THREE.MeshLambertMaterial({ color: p.lit ? 0xd9b877 : 0x6f7f95 }));
@@ -201,6 +206,8 @@ export class ThreeView {
         const lid = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.44),
           new THREE.MeshPhongMaterial({ color: 0xffd88f, emissive: 0x6b4a12 }));
         lid.position.y = 0.44; g.add(lid);
+        const glow = new THREE.PointLight(0xffcf8a, 0.7, 4);
+        glow.position.y = 0.5; g.add(glow);
       } else if(p.type === 'npc'){
         const col = p.npc === 'mo' ? ELEM_HEX.electro : 0x8fe8c8;
         const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.6, 4, 8),
@@ -212,6 +219,15 @@ export class ThreeView {
         g.userData.npc = p.npc;
       } else if(p.type === 'boss'){
         if(p.dead) continue;
+        for(let i=0;i<4;i++){
+          const a = i*Math.PI/2 + Math.PI/4;
+          const col2 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 2.4, 6),
+            new THREE.MeshLambertMaterial({ color: 0x4a4458 }));
+          col2.position.set(Math.cos(a)*3.4, 1.2, Math.sin(a)*3.4);
+          const lamp2 = new THREE.PointLight(0x9a7bff, 0.8, 6);
+          lamp2.position.set(Math.cos(a)*3.4, 2.6, Math.sin(a)*3.4);
+          g.add(col2); g.add(lamp2);
+        }
         const eye = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 12),
           new THREE.MeshPhongMaterial({ color: 0x2a1e4a, emissive: 0x3a2a66, shininess: 40 }));
         eye.position.y = 1.5; g.add(eye);
