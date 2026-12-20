@@ -51,7 +51,7 @@ export function pull(bannerId, count=1){
     else if(p5 >= 74) fiveChance = 0.006 + (p5 - 73) * 0.062;
     if(Math.random() < fiveChance){
       const def = rollFive(bannerId);
-      state.pity[bannerId] = 0; state.pity.four = Math.max(0, state.pity.four - 1) > 0 ? 0 : 0;
+      state.pity[bannerId] = 0; state.pity.four = 0;
       out.push(applyChar(def, 5));
       continue;
     }

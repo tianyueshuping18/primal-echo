@@ -67,7 +67,7 @@ for(let i=0;i<12;i++){
 }
 assert(results === 120, '祈愿 120 抽返回 120 条结果 (' + results + ')');
 assert(got5 >= 1, '120 抽至少 1 个五星 (' + got5 + ')');
-assert(got4 >= 11, '四星保底生效 (' + got4 + ')');
+assert(got4 >= 10, '四星保底生效 (' + got4 + '，五星会重置四星计数)');
 assert(state.pity.limited < 90, '五星保底计数重置 (' + state.pity.limited + ')');
 
 // 养成
