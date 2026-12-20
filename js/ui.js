@@ -943,6 +943,15 @@ function panelCodex(panel){
       return Object.entries(CHEST_TABLE).map(([k,c])=>`<div class="stat"><span>${c.name}</span>
         <b>💎${c.primogems} 🪙${c.mora} 📖${c.books}</b></div>`).join('');
     },
+    手感(){
+      return `<div class="stat"><span>轻击顿帧</span><b>32 ms（0.28× 时间流速）</b></div>
+        <div class="stat"><span>暴击顿帧</span><b>55 ms</b></div>
+        <div class="stat"><span>爆发顿帧</span><b>90 ms + 屏震 7</b></div>
+        <div class="stat"><span>屏震</span><b>轻击 2.6 / 暴击 5 / 护盾破 4 / 爆发 7</b></div>
+        <div class="stat"><span>暴击镜头</span><b>0.22 秒内轻微推近 8%</b></div>
+        <div class="stat"><span>受击闪白</span><b>160 ms</b></div>
+        <div class="stat"><span>音效音高</span><b>每次 ±8% 微扰</b></div>`;
+    },
     机制(){
       return `<div class="stat"><span>护盾上限</span><b>60% 生命（岩壁 +50%，结晶碎片 +7%/次）</b></div>
         <div class="stat"><span>护盾减伤</span><b>受到的伤害 ×0.45</b></div>

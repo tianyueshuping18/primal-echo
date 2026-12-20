@@ -954,7 +954,8 @@ function render(t){
   ctx.translate(W/2, H/2);
   if(sh > 0.2) ctx.translate(rnd(sh, -sh), rnd(sh, -sh));
   ctx.rotate(-camYaw);
-  ctx.scale(camZoom, camZoom);
+  const punchZoom = camZoom * (1 + (combat.critPunch || 0) * 0.08);
+  ctx.scale(punchZoom, punchZoom);
   world.draw(ctx, cam, span, t);
   for(const rp of ripples){
     const k = 1 - rp.life/rp.max;

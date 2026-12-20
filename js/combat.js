@@ -122,6 +122,10 @@ export class Combat {
       if(rx.crystal){ this.crystal(e); }
       if(rx.bloom){ this.explode(e.x, e.y, 58, 'dendro', atk*0.8, 0.8); }
       if(label){
+        for(let i=0;i<8;i++){
+          const a = Math.random()*Math.PI*2, sp = 80 + Math.random()*120;
+          this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:0.36, max:0.36, color: rx.color });
+        }
         this.pushNumber(e.x, e.y - e.r - 12, label, color, false, 0.85); sfx.reaction(label);
         state.stats.reactions = (state.stats.reactions || 0) + 1;
         this.ring(e.x, e.y, e.r + 26, color, 0.32);
@@ -163,6 +167,7 @@ export class Combat {
       this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:0.28, max:0.28, color });
     }
     this.shake = Math.max(this.shake, isCrit ? 5 : 2.6);
+    if(isCrit) this.critPunch = 0.22;
     sfx.hit(elem, isCrit);
     this.pushNumber(e.x + rnd(16,-16), e.y - e.r - 6, String(dmg), isCrit ? '#ffd166' : '#ffffff', isCrit);
     if(e.hp <= 0) this.killEnemy(e);
@@ -446,6 +451,7 @@ export class Combat {
     this.invuln = Math.max(0, this.invuln - dt);
     this.hitFlash = Math.max(0, this.hitFlash - dt);
     this.shake = Math.max(0, this.shake - dt*22);
+    if(this.critPunch > 0) this.critPunch = Math.max(0, this.critPunch - dt*1.5);
     this.hitstop = Math.max(0, this.hitstop - dt);
     if(this.comboT > 0){ this.comboT -= dt; if(this.comboT <= 0) this.combo = 0; }
     for(const k in this.cd) if(this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k]-dt);
