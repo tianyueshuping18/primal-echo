@@ -1,12 +1,14 @@
 // 最小 DOM / Canvas 桩，用于在 Node 里跑真实游戏代码做冒烟测试
+export const drawStats = { fillRect:0, arc:0, fillText:0, stroke:0, fill:0 };
 function makeCtx(){
   const noop = ()=>{};
   const ctx = {
     canvas:{}, fillStyle:'', strokeStyle:'', lineWidth:1, globalAlpha:1, font:'', textAlign:'left',
-    shadowColor:'', shadowBlur:0, setTransform:noop, clearRect:noop, fillRect:noop, strokeRect:noop,
-    beginPath:noop, closePath:noop, moveTo:noop, lineTo:noop, arc:noop, ellipse:noop, roundRect:noop,
-    fill:noop, stroke:noop, save:noop, restore:noop, translate:noop, rotate:noop, scale:noop,
-    fillText:noop, strokeText:noop, drawImage:noop, createLinearGradient:()=>({addColorStop:noop}),
+    shadowColor:'', shadowBlur:0, setTransform:noop, clearRect:noop, fillRect:(...a)=>{ drawStats.fillRect++; }, strokeRect:noop,
+    beginPath:noop, closePath:noop, moveTo:noop, lineTo:noop,
+    arc:(...a)=>{ drawStats.arc++; }, ellipse:noop, roundRect:noop,
+    fill:(...a)=>{ drawStats.fill++; }, stroke:(...a)=>{ drawStats.stroke++; }, save:noop, restore:noop, translate:noop, rotate:noop, scale:noop,
+    fillText:(...a)=>{ drawStats.fillText++; }, strokeText:noop, drawImage:noop, createLinearGradient:()=>({addColorStop:noop}),
     createRadialGradient:()=>({addColorStop:noop}), measureText:()=>({width:24}), putImageData:noop,
     getImageData:()=>({data:new Uint8ClampedArray(4)}), arcTo:noop, quadraticCurveTo:noop, bezierCurveTo:noop,
     clip:noop, rect:noop, setLineDash:noop,

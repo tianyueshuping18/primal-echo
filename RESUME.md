@@ -32,11 +32,15 @@
 - [x] 静态检查 test/static.mjs（语法/立绘/隐私/3D 方法/vendor 体积）
 
 ## 持续运转协议（2026-12-20 起）
-1. 每轮开始：读本文件 → `git log --oneline | head -5` → 跑 `node test/smoke.mjs` 与 `node test/playthrough.mjs`。
+1. 每轮开始：读本文件 → `git log --oneline | head -5` → 跑 `node test/smoke.mjs`、`test/playthrough.mjs`、`test/campaign.mjs`、`test/bosses.mjs`、`test/static.mjs`、`test/perf.mjs`。
 2. 挑「下一步」里第一条未完成的做，做完必须：测试全绿 → commit → push → 更新本文件勾选状态。
 3. 没有新需求时按优先级自选：3D 打磨 > 手感 > 内容（第三章）> 性能 > 文案。
 4. 每 3 轮做一次「验收复跑」：两套测试 + 线上 curl 全部资源 200 + 手机竖屏/横屏布局静态检查。
 5. 引擎不关就一直做，直到用户叫停或验收矩阵全绿。
+
+## v3.4 新增
+- 性能验收 test/perf.mjs：30 敌人压力下单帧绘制调用 ≈2300（fillRect 1239 / fill 582 / arc 423），阈值 3600
+- 连锁反应、反应环特效、可破坏物、终章演出
 
 ## v3.2 新增
 - 可破坏物：木箱/矿脉（12 个/章），攻击破坏掉摩拉与阅历；攻击优先锁定敌人
