@@ -31,8 +31,10 @@ export class ThreeView {
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0b1626);
-    this.scene.fog = new THREE.Fog(0x0b1626, 16, 46);
+    this.skyTop = new THREE.Color(0x0a1424);
+    this.skyBot = new THREE.Color(0x16324f);
+    this.scene.background = this.skyTop.clone();
+    this.scene.fog = new THREE.Fog(0x0d1c30, 18, 52);
 
     this.camera = new THREE.PerspectiveCamera(52, window.innerWidth/window.innerHeight, 0.1, 200);
     this.camera.position.set(0, 6, 10);
@@ -48,6 +50,7 @@ export class ThreeView {
     this.scene.add(rim);
 
     this.enemyMeshes = new Map();
+    this.dmgLayer = document.getElementById('dmgLayer');
     this.effectMeshes = [];
     this.groundY = 0;
     this.tmp = new THREE.Vector3();
@@ -100,6 +103,11 @@ export class ThreeView {
     }));
     this.water.position.y = -0.42;
     this.scene.add(this.water);
+    this.waterShimmer = new THREE.Mesh(waterGeo.clone(), new THREE.MeshBasicMaterial({
+      color: 0x9fd8ff, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false,
+    }));
+    this.waterShimmer.position.y = -0.4;
+    this.scene.add(this.waterShimmer);
 
     // 树 / 岩石（实例化）
     const trees = [], rocks = [];
@@ -224,6 +232,9 @@ export class ThreeView {
       new THREE.MeshPhongMaterial({ color: 0xdfe8f5, shininess: 90 }));
     this.weaponMesh.position.set(0.3, 0.8, 0.1);
     this.weaponMesh.rotation.z = -0.3; g.add(this.weaponMesh);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 18),
+      new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }));
+    shadow.rotation.x = -Math.PI/2; shadow.position.y = 0.02; g.add(shadow);
     this.playerRoot = g;
     this.scene.add(g);
   }
@@ -273,6 +284,11 @@ export class ThreeView {
           mesh = grp;
         }
         mesh.userData.enemy = e;
+        const sh = new THREE.Mesh(new THREE.CircleGeometry(e.boss ? 1.2 : 0.32, 16),
+          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false }));
+        sh.rotation.x = -Math.PI/2; sh.position.y = 0.02;
+        (mesh.isGroup ? mesh : mesh.parent || mesh).add?.(sh);
+        if(!mesh.isGroup) mesh.add(sh);
         this.scene.add(mesh);
         this.enemyMeshes.set(e.id, mesh);
       }
@@ -311,6 +327,28 @@ export class ThreeView {
     }
   }
 
+  syncDamageNumbers(combat){
+    if(!this.dmgLayer) return;
+    for(const n of combat.numbers){
+      if(!n._dom){
+        const el = document.createElement('div');
+        el.className = 'dmg' + (n.crit ? ' crit' : '');
+        el.textContent = n.text;
+        el.style.color = n.color || '#fff';
+        this.dmgLayer.appendChild(el);
+        n._dom = el;
+      }
+      const k = Math.max(0, n.life / n.max);
+      const v = this.tmp.set(n.x / this.ts - this.world.pxW/this.ts/2, 1.0, n.y / this.ts - this.world.pxH/this.ts/2);
+      v.project(this.camera);
+      const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      n._dom.style.transform = `translate(-50%,-50%) translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) scale(${(0.85 + k*0.35).toFixed(2)})`;
+      n._dom.style.opacity = String(Math.min(1, k*1.6));
+      if(n.life <= 0){ n._dom.remove(); n._dom = null; }
+    }
+  }
+
   updateEffects(dt){
     for(let i=this.effectMeshes.length-1;i>=0;i--){
       const e = this.effectMeshes[i];
@@ -328,7 +366,12 @@ export class ThreeView {
     this.playerRoot.position.set(px, 0, pz);
     // 面朝方向：2D 角度 → 3D 前向 (cos, 0, sin)
     this.playerRoot.rotation.y = Math.PI/2 - player.face;
-    const dist = 8.6, height = 4.2;
+    let height = 4.2;
+    const camTileX = Math.floor((this.camera.position.x + this.world.w/2) );
+    const camTileZ = Math.floor((this.camera.position.z + this.world.h/2) );
+    const ct = this.world.tileAt(camTileX, camTileZ);
+    if(ct === 3 || ct === 5) height += 0.9;      // 石头/岩地：镜头抬高
+    const dist = 8.6;
     const cx = px + Math.sin(camYaw) * dist;
     const cz = pz + Math.cos(camYaw) * dist;
     const target = this.tmp.set(cx, height, cz);
@@ -347,12 +390,28 @@ export class ThreeView {
     this.camera.updateProjectionMatrix();
   }
 
+  animateEnvironment(t){
+    if(this.water){
+      this.water.position.y = -0.42 + Math.sin(t*0.8)*0.012;
+      this.water.material.opacity = 0.4 + Math.sin(t*0.6)*0.03;
+    }
+    if(this.waterShimmer){
+      this.waterShimmer.position.y = -0.39 + Math.sin(t*1.1)*0.01;
+      this.waterShimmer.material.opacity = 0.05 + (Math.sin(t*0.9)*0.5+0.5)*0.05;
+    }
+    this.scene.background.copy(this.skyTop).lerp(this.skyBot, Math.sin(t*0.05)*0.5+0.5);
+    this.scene.fog.color.copy(this.scene.background);
+  }
+
   render(dt, { player, combat, camYaw, moving, def }){
+    const t = performance.now()/1000;
+    this.animateEnvironment(t);
     this.setCharacter(def);
     this.updateCamera(dt, player, camYaw, moving);
     this.syncEnemies(combat);
     this.spawnEffects(combat);
     this.updateEffects(dt);
+    this.syncDamageNumbers(combat);
     this.renderer.render(this.scene, this.camera);
   }
 }

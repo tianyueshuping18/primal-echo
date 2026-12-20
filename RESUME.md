@@ -28,6 +28,8 @@
 - [x] 横屏 HUD 重排、竖屏提示、roundRect 兜底
 - [x] 序章剧情/对话系统/任务链、12 角色、命中手感三件套、程序化音效
 - [x] Boss 血条（含失衡格）、地名横幅、抽卡悬念动画
+- [x] 3D 模式：地形/水面/树林/阴影/天空渐变/相机抬升、DOM 伤害数字、宝箱与 Boss 状态刷新
+- [x] 静态检查 test/static.mjs（语法/立绘/隐私/3D 方法/vendor 体积）
 
 ## 持续运转协议（2026-12-20 起）
 1. 每轮开始：读本文件 → `git log --oneline | head -5` → 跑 `node test/smoke.mjs` 与 `node test/playthrough.mjs`。

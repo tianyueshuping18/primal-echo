@@ -295,6 +295,11 @@ body.portrait .rotate{display:grid}
 .hint3d.show{opacity:1}
 .hitflash{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;transition:opacity .12s;
   background:radial-gradient(circle at 50% 50%,rgba(255,60,60,0) 40%,rgba(255,40,40,.55) 100%)}
+
+.dmglayer{position:absolute;inset:0;pointer-events:none;z-index:18;overflow:hidden}
+.dmg{position:absolute;transform:translate(-50%,-50%);font:700 14px system-ui;color:#fff;
+  text-shadow:0 2px 6px rgba(0,0,0,.85);will-change:transform,opacity;white-space:nowrap}
+.dmg.crit{font-size:19px;color:#ffd166}
 </style>
 </head>
 <body>
@@ -336,6 +341,7 @@ body.portrait .rotate{display:grid}
   <div id="overlayRoot"></div>
   <div id="locBanner" class="locbanner"></div>
   <div id="hint3d" class="hint3d"></div>
+  <div id="dmgLayer" class="dmglayer"></div>
   <div id="toast"></div>
 
   <div class="rotate" id="rotateScreen">
