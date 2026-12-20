@@ -638,6 +638,7 @@ export class Combat {
     this.hitstop = Math.max(this.hitstop, 0.08);
     sfx.boss();
     this.pushNumber(b.x, b.y - b.r - 30, '第二阶段', '#c9a6ff', true, 1.2);
+    this.onPhase2?.(b);
     this.spawnEnemy('hound', b.x + 80, b.y + 60, b.group);
     this.spawnEnemy('hound', b.x - 80, b.y + 60, b.group);
   }

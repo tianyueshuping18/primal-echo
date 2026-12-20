@@ -165,6 +165,7 @@ function boot(){
     if(!combat.recallMode && state.chapter === 10) setTimeout(()=>{ if(!state.flags.ending) showEnding(); }, 1400);
   };
   combat.onPartyWipe = ()=>{ if(trial.active) endTrial(); };
+  combat.onPhase2 = (b)=> cinematic('第 二 阶 段', (b?.name || '首领') + ' · 形态变化');
   game.state = state;            // 方便控制台调试 / 自动化验收
   game.getCam = ()=> ({ yaw: camYaw, pitch: camPitch, zoom: camZoom });
   game.save = save;
@@ -1183,6 +1184,14 @@ function drawPrompt(){
   ctx.beginPath(); ctx.roundRect(x-w/2, y-13, w, 26, 13); ctx.fill();
   ctx.strokeStyle = 'rgba(232,200,135,.6)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = '#ffe9bd'; ctx.textAlign = 'center'; ctx.fillText(label, x, y+4); ctx.textAlign = 'left';
+}
+
+function cinematic(t1, t2){
+  const el2 = document.createElement('div');
+  el2.className = 'cine';
+  el2.innerHTML = `<div class="txt"><div class="t1">${t1}</div><div class="t2">${t2 || ''}</div></div>`;
+  document.getElementById('app').appendChild(el2);
+  setTimeout(()=>el2.remove(), 1500);
 }
 
 function updateComboUI(){
