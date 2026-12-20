@@ -39,6 +39,7 @@ const ghosts = [];
 const ripples = [];
 let lastLocName = '';
 let idleT = 0;
+let fpsAvg = 60, fpsT = 0, autoQ = false;
 const trial = { active:false, wave:0, gap:0, back:{ x:0, y:0 } };
 const chamber = { active:false, stage:0, back:{ x:0, y:0 } };
 
@@ -863,6 +864,23 @@ function update(dt, t){
   // HUD 与地图节流
   hudT += dt; miniT += dt;
   if(hudT > 0.12){ hudT = 0; updateHUD(); updateComboUI(); updateLowHp(); }
+
+  // 自适应画质：持续低帧率时降档（每档只降一次，避免抖动）
+  if(dt > 0){
+    fpsAvg = fpsAvg * 0.94 + (1 / Math.max(dt, 0.001)) * 0.06;
+    fpsT += dt;
+    if(fpsT > 4 && !autoQ){
+      fpsT = 0;
+      const q = state.settings?.quality || 'high';
+      if(fpsAvg < 40 && q === 'high'){
+        state.settings.quality = 'mid'; autoQ = true; save();
+        toast('帧率偏低，已自动切到中画质（可在设置里改回）', 2600);
+      } else if(fpsAvg < 28 && q === 'mid'){
+        state.settings.quality = 'low'; autoQ = true; save();
+        toast('帧率仍然偏低，已切到低画质', 2600);
+      }
+    }
+  }
   if(miniT > 0.35){ miniT = 0; drawMini(); }
   if(t - lastSave > 6){ lastSave = t; persist(); }
 }
