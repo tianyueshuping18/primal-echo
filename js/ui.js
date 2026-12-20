@@ -485,6 +485,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnAmbVol" style="padding:6px 12px;font-size:12px">环境音 100%</button>
         <button class="btn ghost" id="btnCache" style="padding:6px 12px;font-size:12px">离线缓存：—</button>
         <button class="btn ghost" id="btnFont" style="padding:6px 12px;font-size:12px">字号：中</button>
+        <button class="btn ghost" id="btnContrast" style="padding:6px 12px;font-size:12px">高对比：关</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -508,6 +509,18 @@ function panelMenu(panel){
       setVolume(next);
       vb.textContent = '音量：' + Math.round(next/0.28*100) + '%';
       sfx.ui();
+    };
+  }
+  const hcBtn = panel.querySelector('#btnContrast');
+  if(hcBtn){
+    const paint = ()=> hcBtn.textContent = '高对比：' + (state.settings?.contrast === 'high' ? '开' : '关');
+    paint();
+    hcBtn.onclick = ()=>{
+      state.settings = state.settings || {};
+      state.settings.contrast = state.settings.contrast === 'high' ? 'normal' : 'high';
+      save();
+      document.body.classList.toggle('hc', state.settings.contrast === 'high');
+      paint(); sfx.ui();
     };
   }
   const fb = panel.querySelector('#btnFont');

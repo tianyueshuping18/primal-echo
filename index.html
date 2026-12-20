@@ -421,6 +421,13 @@ body{font-size:calc(16px * var(--fs,1))}
 .hud,.panel,.tips,.endwrap{font-size:calc(12px * var(--fs,1))}
 .panel h2{font-size:calc(17px * var(--fs,1))}
 .dlgtext{font-size:calc(13.5px * var(--fs,1))}
+
+/* 高对比模式：描边更实、文字更亮、血条加边框 */
+body.hc{--ink:#ffffff;--dim:#d7e4f4;--line:rgba(255,214,140,.55);--line2:rgba(180,210,255,.4)}
+body.hc .pc,body.hc .card,body.hc .panel,body.hc .quest,body.hc .pill,body.hc .banner{border-width:2px}
+body.hc .hp,body.hc .en,body.hc .bar{box-shadow:0 0 0 1px rgba(255,255,255,.45)}
+body.hc .mini,body.hc .sub,body.hc .stat span{color:#cfe0f6}
+body.hc .act{border-width:2px}
 </style>
 </head>
 <body>

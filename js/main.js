@@ -127,6 +127,10 @@ async function init3D(){
   }
 }
 
+function applyContrast(){
+  document.body.classList.toggle('hc', state.settings?.contrast === 'high');
+}
+
 function applyFontSize(){
   const fs = state.settings?.fontSize || 'm';
   document.body.classList.remove('fs-s','fs-m','fs-l');
@@ -1362,6 +1366,7 @@ function startGame(){
   started = true;
   last = performance.now();
   applyFontSize();
+  applyContrast();
   const ng = state.ng || 0;
   document.body.classList.remove('ng1','ng2','ng3');
   if(ng === 1) document.body.classList.add('ng1');
