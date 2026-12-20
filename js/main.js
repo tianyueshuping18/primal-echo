@@ -34,6 +34,7 @@ const particles = [];
 const weatherP = [];
 let lightning = 0;
 const ghosts = [];
+const ripples = [];
 let lastLocName = '';
 const trial = { active:false, wave:0, gap:0, back:{ x:0, y:0 } };
 
@@ -469,6 +470,12 @@ function update(dt, t){
   const m = Math.hypot(mx,my);
   player.moving = m > 0.12;
   if(player.moving) markTut('move');
+  if(player.moving && Math.random() < dt*3){
+    const nx = player.x + Math.cos(player.face)*22, ny = player.y + Math.sin(player.face)*22;
+    if(world.inWater(nx, ny)) ripples.push({ x:nx, y:ny, life:0.9, max:0.9 });
+  }
+  for(const rp of ripples) rp.life -= dt;
+  for(let i=ripples.length-1;i>=0;i--) if(ripples[i].life <= 0) ripples.splice(i,1);
   if(player.moving){
     // 屏幕输入按相机方位旋转到世界方向
     const a = -camYaw, ca = Math.cos(a), sa = Math.sin(a);
@@ -713,6 +720,13 @@ function render(t){
   if(sh > 0.2) ctx.translate(rnd(sh, -sh), rnd(sh, -sh));
   ctx.rotate(-camYaw);
   world.draw(ctx, cam, span, t);
+  for(const rp of ripples){
+    const k = 1 - rp.life/rp.max;
+    ctx.globalAlpha = (1-k)*0.55;
+    ctx.strokeStyle = '#bfe7ff'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(rp.x - cam.x, rp.y - cam.y, 6 + k*22, 0, 7); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
   drawParticles();
   drawPlayer(t);
   combat.draw(ctx, cam, span, t);

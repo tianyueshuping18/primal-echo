@@ -65,6 +65,8 @@ export class ThreeView {
     this.enemyMeshes = new Map();
     this.dmgLayer = document.getElementById('dmgLayer');
     this.ehpLayer = document.getElementById('ehpLayer');
+    this.npcLayer = document.getElementById('npcLayer');
+    this.npcLabels = new Map();
     this.ehpMap = new Map();
     this.effectMeshes = [];
     this.groundY = 0;
@@ -290,6 +292,8 @@ export class ThreeView {
     this.ehpMap && this.ehpMap.clear();
     if(this.dmgLayer) this.dmgLayer.innerHTML = '';
     if(this.ehpLayer) this.ehpLayer.innerHTML = '';
+    if(this.npcLayer) this.npcLayer.innerHTML = '';
+    this.npcLabels && this.npcLabels.clear();
   }
 
   buildPlayer(){
@@ -405,6 +409,31 @@ export class ThreeView {
         this.scene.add(m);
         this.effectMeshes.push({ mesh: m, life: fx.life, max: fx.max, grow: 1.1 });
       }
+    }
+  }
+
+  syncNpcLabels(){
+    if(!this.npcLayer) return;
+    const v = new THREE.Vector3();
+    for(const g of this.poiMeshes || []){
+      const p = g.userData.poi;
+      if(!p || p.type !== 'npc') continue;
+      let el = this.npcLabels.get(p.id);
+      if(!el){
+        el = document.createElement('div');
+        el.className = 'nlabel' + (p.marker ? ' want' : '');
+        el.textContent = p.name || 'NPC';
+        this.npcLayer.appendChild(el);
+        this.npcLabels.set(p.id, el);
+      }
+      if(p.marker) el.classList.add('want'); else el.classList.remove('want');
+      v.set(g.position.x, 1.75, g.position.z).project(this.camera);
+      const sx = (v.x*0.5+0.5)*window.innerWidth, sy = (-v.y*0.5+0.5)*window.innerHeight;
+      el.style.transform = `translate(-50%,-50%) translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
+      el.style.opacity = v.z > 1 ? '0' : '1';
+    }
+    for(const [id, el] of this.npcLabels){
+      if(!(this.poiMeshes || []).some(g=> g.userData.poi && g.userData.poi.id === id)){ el.remove(); this.npcLabels.delete(id); }
     }
   }
 
@@ -542,6 +571,7 @@ export class ThreeView {
     this.updateEffects(dt);
     this.syncDamageNumbers(combat);
     this.syncEnemyBars(combat);
+    this.syncNpcLabels();
     this.updateWeather3D(dt);
     this.renderer.render(this.scene, this.camera);
   }
