@@ -91,6 +91,8 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .act .cdv{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(3,8,16,.82) calc(var(--p,0)*1turn),transparent 0);display:none}
 .act.cooling .cdv{display:block}
 .act .cdn{position:absolute;font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 4px #000}
+.act.deny{animation:deny .22s linear}
+@keyframes deny{0%,100%{box-shadow:0 0 0 0 rgba(255,80,80,0)}50%{box-shadow:0 0 0 3px rgba(255,80,80,.85)}}
 .act.ready.burst{box-shadow:0 0 18px rgba(255,214,120,.6),0 6px 18px rgba(0,0,0,.4)}
 
 .stick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));

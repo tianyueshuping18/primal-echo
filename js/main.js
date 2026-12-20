@@ -4,7 +4,7 @@ import { Combat } from './combat.js';
 import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE, WEAPONS } from './data.js';
 import { CHAPTERS } from './chapters.js';
 import { sfx, unlockAudio, setAmbient } from './audio.js';
-import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant, titleOf, SAVE_KEY, LEGACY_KEYS,
+import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant, titleOf, SAVE_KEY, LEGACY_KEYS, consBonus,
          hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync,
          resonance, resonanceBonus, addWeapon } from './state.js';
 import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults, showDialogue, dialogueOpen } from './ui.js';
@@ -40,6 +40,7 @@ const ripples = [];
 let lastLocName = '';
 let idleT = 0;
 let lastDragAt = 0;
+const stuck = { t:0, x:0, y:0 };
 let fpsAvg = 60, fpsT = 0, autoQ = false;
 const trial = { active:false, wave:0, gap:0, back:{ x:0, y:0 } };
 const chamber = { active:false, stage:0, back:{ x:0, y:0 } };
@@ -703,8 +704,24 @@ function doHeavy(){
   updateHUD();
 }
 
-function doSkill(){ if(combat.useSkill(player)){ markTut('skill'); updateHUD(); } }
-function doBurst(){ if(combat.useBurst(player)){ markTut('burst'); updateHUD(); } }
+function flashBtn(id){
+  const b = document.getElementById(id);
+  if(!b) return;
+  b.classList.add('deny');
+  setTimeout(()=> b.classList.remove('deny'), 220);
+  haptic(14);
+}
+function doSkill(){
+  const before = combat.cd[activeId()+'_skill'] || 0;
+  if(before > 0){ flashBtn('btnSkill'); return; }
+  if(combat.useSkill(player)){ markTut('skill'); updateHUD(); }
+}
+function doBurst(){
+  const def = activeDef();
+  const need = Math.max(20, def.burst.cost + (consBonus(activeId()).energy || 0));
+  if((combat.energy[activeId()] || 0) < need){ flashBtn('btnBurst'); return; }
+  if(combat.useBurst(player)){ markTut('burst'); updateHUD(); }
+}
 
 // ── 互动 ─────────────────────────────────────────
 function nearestPoi(){
@@ -898,6 +915,22 @@ function update(dt, t){
     }
   }
   player.atkCd = Math.max(0, player.atkCd - dt);
+
+  // 脱困（BGI 思路）：按住方向却几乎不动超过 0.6 秒，就横向蹭一下
+  if(player.moving){
+    stuck.t += dt;
+    if(stuck.t > 0.6){
+      const moved = Math.hypot(player.x - stuck.x, player.y - stuck.y);
+      if(moved < 3){
+        const side = Math.random() < 0.5 ? 1 : -1;
+        const ang = Math.atan2(stickState.active ? stickState.vy : 0, stickState.active ? stickState.vx : 1) + Math.PI/2 * side;
+        const nx = player.x + Math.cos(ang) * 14, ny = player.y + Math.sin(ang) * 14;
+        if(!world.blockedPx(nx, ny)){ player.x = nx; player.y = ny; }
+        else if(!world.blockedPx(player.x, player.y + 14 * side)){ player.y += 14 * side; }
+      }
+      stuck.t = 0; stuck.x = player.x; stuck.y = player.y;
+    }
+  } else { stuck.t = 0; stuck.x = player.x; stuck.y = player.y; }
   if(player.dashT > 0 && Math.random() < 0.9) ghosts.push({ x: player.x, y: player.y, life: 0.26, max: 0.26, face: player.face });
 
   // 相机方位：移动时自动回到背后视角（拖动后 1.2 秒再开始回正）
