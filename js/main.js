@@ -132,6 +132,7 @@ function boot(){
     },
     onAttack: ()=> doAttack(),
     onSkill:  ()=> doSkill(),
+    onHeavy:  ()=> doHeavy(),
     onBurst:  ()=> doBurst(),
     onInteract: ()=> interact(),
     teleport: (wp)=>{ player.x = (wp.tx+0.5)*world.ts; player.y = (wp.ty+0.5)*world.ts + 24; healAll(); },
@@ -267,6 +268,7 @@ window.addEventListener('keydown', e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(k)) e.preventDefault();
   keys.add(k);
   if(k === 'Space' && started && !isPanelOpen()){ doDodge(); return; }
+  if(k === 'KeyH' && started && !isPanelOpen()){ doHeavy(); return; }
   if(k === 'Digit1' || k === 'Digit2' || k === 'Digit3' || k === 'Digit4'){
     const i = Number(k.slice(-1)) - 1; setActive(i); updateHUD(); return;
   }
@@ -344,6 +346,14 @@ function doDodge(){
   combat.invuln = Math.max(combat.invuln, 0.28);
   sfx.step();
 }
+function doHeavy(){
+  if(player.stamina < 32) { toast('体力不足', 900); return; }
+  if((combat.heavyCd || 0) > 0) return;
+  player.stamina -= 32;
+  if(combat.heavyAttack(player)) markTut('heavy');
+  updateHUD();
+}
+
 function doSkill(){ if(combat.useSkill(player)){ markTut('skill'); updateHUD(); } }
 function doBurst(){ if(combat.useBurst(player)){ markTut('burst'); updateHUD(); } }
 

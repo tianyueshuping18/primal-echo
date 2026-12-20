@@ -229,6 +229,30 @@ export class Combat {
     return dmg;
   }
 
+  heavyAttack(player){
+    const id = activeId(), def = CHAR_BY_ID[id], st = statsOf(id);
+    if((this.heavyCd || 0) > 0) return false;
+    this.heavyCd = 1.15;
+    this.attackAt = performance.now();
+    const ang = player.face;
+    this.slash(player.x + Math.cos(ang)*34, player.y + Math.sin(ang)*34, ang, ELEMENTS[def.elem].color, 96);
+    this.ring(player.x, player.y, 96, ELEMENTS[def.elem].color, 0.36);
+    this.shake = Math.max(this.shake, 5.5);
+    this.hitstop = Math.max(this.hitstop, 0.05);
+    sfx.skill(def.elem);
+    let hit = 0;
+    for(const e of this.enemies){
+      if(e.dead) continue;
+      if(dist(e, player) < 100 + e.r){
+        this.hitEnemy(e, { atk: st.atk, mult: 2.25, elem: def.elem, crit: 0.20 });
+        this.addStagger(e, 0.35);
+        hit++;
+      }
+    }
+    this.gainEnergy(id, 4);
+    return hit;
+  }
+
   useSkill(player){
     const id = activeId(), def = activeDef(), st = statsOf(id);
     const key = id+'_skill';
@@ -360,6 +384,7 @@ export class Combat {
     this.hitstop = Math.max(0, this.hitstop - dt);
     if(this.comboT > 0){ this.comboT -= dt; if(this.comboT <= 0) this.combo = 0; }
     for(const k in this.cd) if(this.cd[k] > 0) this.cd[k] = Math.max(0, this.cd[k]-dt);
+    if(this.heavyCd > 0) this.heavyCd = Math.max(0, this.heavyCd - dt);
 
     // 敌人 AI
     for(const e of this.enemies){

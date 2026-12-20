@@ -31,6 +31,7 @@ export function initUI(game){
     if(act === 'attack') G.onAttack?.();
     if(act === 'skill')  G.onSkill?.();
     if(act === 'burst')  G.onBurst?.();
+    if(act === 'heavy')  G.onHeavy?.();
     if(act === 'interact') G.onInteract?.();
     if(act === 'party') openPanel('party');
     if(act === 'wish')  openPanel('wish');
@@ -770,6 +771,7 @@ function panelGuide(panel){
     ['attack','普通攻击（J / 点击画面）'],
     ['skill', '元素战技（K / E）'],
     ['burst', '元素爆发（L / Q，能量满时）'],
+    ['heavy', '重击（H / 重按钮，消耗体力）'],
     ['talk',  '和 NPC 对话（F）'],
     ['gacha', '祈愿一次（G）'],
     ['totem', '点亮一座方碑'],
