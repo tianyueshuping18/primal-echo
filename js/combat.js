@@ -124,6 +124,19 @@ export class Combat {
       if(label){
         this.pushNumber(e.x, e.y - e.r - 12, label, color, false, 0.85); sfx.reaction(label);
         state.stats.reactions = (state.stats.reactions || 0) + 1;
+        this.ring(e.x, e.y, e.r + 26, color, 0.32);
+        // 连锁反应：同一目标 2.5 秒内再次触发反应
+        const now = performance.now()/1000;
+        if(e.lastRx && now - e.lastRx < 2.5){
+          e.rxChain = (e.rxChain || 1) + 1;
+          if(e.rxChain >= 3){
+            m *= 1.25;
+            this.pushNumber(e.x, e.y - e.r - 30, '连锁 ×' + e.rxChain, '#ffe9b8', true, 1.05);
+            this.shake = Math.max(this.shake, 6);
+            e.rxChain = 0;
+          }
+        } else e.rxChain = 1;
+        e.lastRx = now;
       }
       this.shake = Math.max(this.shake, 3.4);
       e.aura = null; e.auraT = 0;
