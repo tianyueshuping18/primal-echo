@@ -171,6 +171,7 @@ function buildWorld(chapter, keepPos){
     if(p.type === 'chest') p.opened = ws.opened.includes(p.id);
     if(p.type === 'totem') p.lit = ws.totems.includes(p.id);
     if(p.type === 'boss')  p.dead = ws.bossDead;
+    if(p.type === 'gate')  p.open = !!ws.gateOpen;
   }
   combat = new Combat(world);
   for(const poi of world.pois){
@@ -432,7 +433,8 @@ function talkTo(p){
   let lines = null;
 
   if(p.npc === guide){
-    if(qi === 0) lines = D.intro;
+    if(state.chapter === 10 && state.flags.ending && D.epilogue) lines = D.epilogue;
+    else if(qi === 0) lines = D.intro;
     else if(qi === 1) lines = [{ who: guide, text: '还没清干净。清了再回来，我才敢往下说。' }];
     else if(qi === 2) lines = [{ who: guide, text: '补给还没备齐。箱子在那里，别客气。' }];
     else if(qi === 3) lines = D.midway;
@@ -604,6 +606,33 @@ function update(dt, t){
   // 地名横幅
   const ln = locName();
   if(ln !== lastLocName){ lastLocName = ln; showLocBanner(ln); }
+
+  // 机关石：站上去保持 1 秒点亮，8 秒后熄灭
+  if(!trial.active){
+    for(const pl of world.pois){
+      if(pl.type !== 'plate') continue;
+      const px = (pl.tx+0.5)*world.ts, py = (pl.ty+0.5)*world.ts;
+      const near = Math.hypot(px-player.x, py-player.y) < 46;
+      pl.hold = near ? (pl.hold || 0) + dt : 0;
+      if(near && pl.hold > 0.8 && !pl.active){ pl.active = true; pl.until = t + 8; sfx.skill('geo'); }
+      if(pl.active && pl.until && t > pl.until){ pl.active = false; }
+    }
+    const plates = world.pois.filter(p=>p.type==='plate');
+    const gate = world.pois.find(p=>p.type==='gate');
+    if(gate && !gate.open && plates.length && plates.every(p=>p.active)){
+      gate.open = true;
+      state.world.gateOpen = true;
+      grant({ primogems: 150, mora: 1200, books: 3 });
+      toast('秘境门开启　💎150 🪙1200 📖3', 3200);
+      combat.ring((gate.tx+0.5)*world.ts, (gate.ty+0.5)*world.ts, 120, '#8fd8ff', 1.1);
+      if(!world.pois.some(p=>p.id==='gate-chest')){
+        const cx2 = gate.tx, cy2 = gate.ty + 2;
+        world.pois.push({ type:'chest', kind:'luxurious', name:'华丽宝箱', id:'gate-chest', tx:cx2, ty:cy2, opened:false });
+      }
+      view3d?.refreshPois?.();
+      save(); updateHUD();
+    }
+  }
 
   // NPC 任务标记
   const q = curQuest();

@@ -122,6 +122,19 @@ check(Object.keys(raw.worlds).filter(k=> raw.worlds[k]).length >= 10, '存档覆
   Object.keys(raw.worlds).filter(k=> raw.worlds[k]).join(','));
 check(totalSteps === CHAPTER_COUNT * 6, '三十幕全部可推进', `${totalSteps}/60`);
 
+// ── 机关石与秘境门 ──────────────────────────────
+G.switchChapter(1); frame(6);
+const plates = G.world.pois.filter(p=>p.type==='plate');
+check(plates.length === 3, '机关：三块机关石存在');
+for(const pl of plates){
+  player.x = (pl.tx+0.5)*G.world.ts; player.y = (pl.ty+0.5)*G.world.ts;
+  frame(70);
+}
+const gate = G.world.pois.find(p=>p.type==='gate');
+check(!!gate, '机关：秘境门存在');
+check(gate.open === true, '机关：三石同亮后门开启');
+check(G.world.pois.some(p=>p.id==='gate-chest'), '机关：门后生成华丽宝箱');
+
 // ── 支线目标 ────────────────────────────────────
 const { SIDE_GOALS, claimSide } = S;
 S.state.counters[S.state.chapter] = { kill: 20, totem: 3, chest: 8, boss: 1, talk: {} };

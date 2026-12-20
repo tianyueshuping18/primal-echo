@@ -341,6 +341,13 @@ const C10 = {
       { who:'lan2', text:'别信它。它只想让你松手。' },
       { who:'mo3', text:'{name}，最后一战，你打的是自己。' },
     ],
+    epilogue:[
+      { who:'lan2', text:'风里现在有名字了。你的。' },
+      { who:'cen2', text:'十座碑都还亮着。我这辈子没见过这种光景。' },
+      { who:'lan2', text:'……以后还会有回响者吗？' },
+      { who:'cen2', text:'会。但不会是同一个。' },
+      { who:'lan2', text:'那就好。{name}，路上小心。' },
+    ],
     afterBoss:[
       { who:'mo3', text:'……你赢了。或者说，你没有松开手。' },
       { who:'lan2', text:'风还在。碑还亮着。' },

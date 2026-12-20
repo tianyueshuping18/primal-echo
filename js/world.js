@@ -202,6 +202,15 @@ export class World {
     P.push({ type:'waypoint', tx:midX, ty:bossY+7, name:'北境锚点', id:'wp1' });
     P.push({ type:'boss', tx:midX, ty:bossY, name:this.cfg.boss, id:'boss' });
     P.push({ type:'npc', npc:'mo', tx:midX+3, ty:bossY+2, name:'墨', id:'npc_mo' });
+    // 机关石 + 关闭的秘境门
+    for(let n=0;n<3;n++){
+      const a = -Math.PI/2 + (n-1)*0.9;
+      const x = Math.round(midX + Math.cos(a)*9), y = Math.round(midY + Math.sin(a)*9);
+      const sp = this.freeSpot(x,y,1) ? {x,y} : this.findSpot(midX, midY, 6, 13);
+      P.push({ type:'plate', id:'pl'+n, tx:sp.x, ty:sp.y, active:false });
+    }
+    P.push({ type:'gate', id:'gate', tx: midX, ty: midY-6, open:false });
+
     // 可破坏物（木箱 / 矿脉）
     for(let n=0;n<12;n++){
       const s2 = this.findSpot(midX, midY, 6, 26);
@@ -320,6 +329,28 @@ export class World {
       ctx.fillStyle = lit ? '#fff3cd' : '#9aa9bd';
       ctx.beginPath(); ctx.moveTo(sx, sy-38); ctx.lineTo(sx+8, sy-26); ctx.lineTo(sx-8, sy-26); ctx.closePath(); ctx.fill();
       if(lit){ ctx.strokeStyle='rgba(255,230,170,.8)'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(sx, sy-10, 20+Math.sin(t*3)*2, 0, 7); ctx.stroke(); }
+    } else if(p.type === 'plate'){
+      const on = p.active;
+      ctx.strokeStyle = on ? '#ffe9b8' : 'rgba(160,190,230,.5)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(sx, sy, 15, 0, 7); ctx.stroke();
+      ctx.fillStyle = on ? 'rgba(255,233,184,.28)' : 'rgba(120,150,200,.12)';
+      ctx.beginPath(); ctx.arc(sx, sy, 15, 0, 7); ctx.fill();
+      if(on){
+        ctx.fillStyle = '#ffe9b8';
+        ctx.beginPath(); ctx.arc(sx, sy, 4, 0, 7); ctx.fill();
+      }
+    } else if(p.type === 'gate'){
+      const open = p.open;
+      ctx.fillStyle = open ? 'rgba(120,200,255,.22)' : '#3a4657';
+      ctx.fillRect(sx-22, sy-40, 44, 52);
+      ctx.strokeStyle = open ? '#8fd8ff' : '#7c8ea8';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(sx-22, sy-40, 44, 52);
+      if(open){
+        ctx.fillStyle = 'rgba(160,220,255,.55)';
+        ctx.beginPath(); ctx.ellipse(sx, sy-14, 14, 22, 0, 0, 7); ctx.fill();
+      }
     } else if(p.type === 'prop'){
       if(p.broken) return;
       const isOre = p.kind === 'ore';
