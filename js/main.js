@@ -170,6 +170,7 @@ function boot(){
     },
     onAttack: ()=> doAttack(),
     onSkill:  ()=> doSkill(),
+    onDodge:  ()=> doDodge(),
     onHeavy:  ()=> doHeavy(),
     onBurst:  ()=> doBurst(),
     onInteract: ()=> interact(),
@@ -503,7 +504,39 @@ window.addEventListener('keyup', e=> keys.delete(e.code));
 
 // 触摸摇杆
 const stick = document.getElementById('stick'), knob = document.getElementById('knob');
-const stickState = { active:false, id:null, dx:0, dy:0, ox:0, oy:0 };
+const stickState = { active:false, id:null, dx:0, dy:0, ox:0, oy:0, vecX:0, vecY:0 };
+const STICK_R = 58;
+function inStickZone(e){
+  return e.clientX < W * 0.5 && e.clientY > H * 0.5;
+}
+function stickBegin(e){
+  const rect = stick.getBoundingClientRect();
+  stickState.active = true;
+  stickState.id = e.pointerId ?? null;
+  stickState.ox = e.clientX; stickState.oy = e.clientY;
+  stickState.dx = 0; stickState.dy = 0; stickState.vecX = 0; stickState.vecY = 0;
+  stick.style.left = (e.clientX - rect.width/2) + 'px';
+  stick.style.top = (e.clientY - rect.height/2) + 'px';
+  stick.style.bottom = 'auto';
+  stick.style.opacity = '1';
+  knob.style.transform = '';
+}
+function stickUpdate(e){
+  if(!stickState.active) return;
+  let dx = e.clientX - stickState.ox, dy = e.clientY - stickState.oy;
+  const m = Math.hypot(dx, dy) || 1;
+  const k = Math.min(1, STICK_R / m);
+  stickState.dx = dx * k; stickState.dy = dy * k;
+  stickState.vecX = dx / m * Math.min(1, m / STICK_R);
+  stickState.vecY = dy / m * Math.min(1, m / STICK_R);
+  knob.style.transform = `translate(${stickState.dx}px,${stickState.dy}px)`;
+}
+function stickFinish(){
+  stickState.active = false; stickState.dx = 0; stickState.dy = 0;
+  stickState.vecX = 0; stickState.vecY = 0;
+  knob.style.transform = '';
+  stick.style.opacity = '0.55';
+}
 function stickStart(e){
   if(!isTouch || isPanelOpen()) return;
   const t = e.changedTouches ? e.changedTouches[0] : e;
@@ -526,12 +559,7 @@ function stickEnd(){
   stickState.active = false; stickState.dx = 0; stickState.dy = 0;
   knob.style.transform = '';
 }
-if(stick){
-  stick.addEventListener('pointerdown', e=>{ e.preventDefault(); stick.setPointerCapture?.(e.pointerId); stickStart(e); });
-  stick.addEventListener('pointermove', e=>{ if(stickState.active) { e.preventDefault(); stickMove(e); } });
-  stick.addEventListener('pointerup', e=>{ e.preventDefault(); stickEnd(); });
-  stick.addEventListener('pointercancel', stickEnd);
-}
+
 
 // 指针：拖动转视角（含俯仰）、点按攻击、滚轮/双指缩放。2D 与 3D 画布共用同一套。
 const dragState = { active:false, moved:false, id:null, x:0, y:0, lx:0, ly:0 };
@@ -541,6 +569,7 @@ function bindPointer(target){
   target.addEventListener('pointerdown', e=>{
     unlockAudio();
     if(isPanelOpen() || !started) return;
+    if(e.pointerType === 'touch' && inStickZone(e)){ stickBegin(e); return; }
     dragState.active = true; dragState.moved = false; dragState.id = e.pointerId ?? null;
     dragState.x = dragState.lx = e.clientX;
     dragState.y = dragState.ly = e.clientY;
@@ -548,6 +577,7 @@ function bindPointer(target){
   });
 
   target.addEventListener('pointermove', e=>{
+    if(stickState.active){ stickUpdate(e); return; }
     if(!dragState.active) return;
     if(dragState.id != null && e.pointerId != null && e.pointerId !== dragState.id) return;
     const total = Math.hypot(e.clientX - dragState.x, e.clientY - dragState.y);
@@ -561,6 +591,7 @@ function bindPointer(target){
   });
 
   target.addEventListener('pointerup', e=>{
+    if(stickState.active){ stickFinish(); return; }
     if(!dragState.active) return;
     const wasDrag = dragState.moved;
     dragState.active = false;
@@ -572,7 +603,7 @@ function bindPointer(target){
     player.face = Math.atan2(dy*ca + dx*sa, dx*ca - dy*sa);
   });
 
-  target.addEventListener('pointercancel', ()=>{ dragState.active = false; });
+  target.addEventListener('pointercancel', ()=>{ dragState.active = false; stickFinish(); });
 
   target.addEventListener('wheel', e=>{
     e.preventDefault();
@@ -596,6 +627,31 @@ bindPointer(canvas);
 function markTut(key){
   if(!state.flags.tut) state.flags.tut = {};
   if(!state.flags.tut[key]){ state.flags.tut[key] = true; save(); }
+  const steps = { move:1, attack:2, skill:3, talk:4 };
+  if(steps[key] !== undefined && (state.flags.tutStep || 0) < steps[key]){
+    state.flags.tutStep = steps[key];
+    save(); updateTutorial();
+  }
+}
+
+const TUT_STEPS = [
+  '用左下摇杆（或 WASD）移动',
+  '点「攻」或画面任意处攻击最近敌人',
+  '按 E 释放元素战技',
+  '走近岚，按 F 和他对话',
+];
+
+function updateTutorial(){
+  const bar = document.getElementById('tutBar');
+  if(!bar) return;
+  const step = state.flags.tutStep || 0;
+  const done = step >= TUT_STEPS.length || (state.chains[state.chapter] || {}).index >= 1;
+  if(done){ bar.classList.add('hidden'); return; }
+  bar.classList.remove('hidden');
+  const t = document.getElementById('tutStep');
+  const txt = document.getElementById('tutText');
+  if(t) t.textContent = (step + 1) + '/' + TUT_STEPS.length;
+  if(txt) txt.textContent = TUT_STEPS[step];
 }
 function doAttack(){
   if(player.atkCd > 0) return;
@@ -758,7 +814,7 @@ function update(dt, t){
   if(keys.has('KeyD') || keys.has('ArrowRight')) mx += 1;
   if(keys.has('KeyW') || keys.has('ArrowUp')) my -= 1;
   if(keys.has('KeyS') || keys.has('ArrowDown')) my += 1;
-  if(stickState.active){ mx += stickState.dx/46; my += stickState.dy/46; }
+  if(stickState.active){ mx += stickState.vecX; my += stickState.vecY; }
   const m = Math.hypot(mx,my);
   player.moving = m > 0.12;
   if(player.moving){ markTut('move'); idleT = 0; } else idleT += dt;
@@ -912,7 +968,7 @@ function update(dt, t){
 
   // HUD 与地图节流
   hudT += dt; miniT += dt;
-  if(hudT > 0.12){ hudT = 0; updateHUD(); updateComboUI(); updateLowHp(); }
+  if(hudT > 0.12){ hudT = 0; updateHUD(); updateComboUI(); updateLowHp(); updateTutorial(); }
 
   // 自适应画质：持续低帧率时降档（每档只降一次，避免抖动）
   if(dt > 0){
@@ -1385,6 +1441,7 @@ function startGame(){
   last = performance.now();
   applyFontSize();
   applyContrast();
+  updateTutorial();
   const ng = state.ng || 0;
   document.body.classList.remove('ng1','ng2','ng3');
   if(ng === 1) document.body.classList.add('ng1');

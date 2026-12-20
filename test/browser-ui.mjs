@@ -102,6 +102,22 @@ try{
   await page.evaluate(()=>{ document.getElementById('btnEnter')?.click(); });
   await sleep(500);
 
+  // 浮动摇杆：左下角按下并拖动，角色应移动
+  const before = await page.evaluate(()=> Math.round(window.__game.player.x));
+  await page.evaluate(()=>{
+    const cv = document.getElementById('game');
+    const mk = (type, x, y)=> new PointerEvent(type, { pointerId: 7, pointerType:'touch', clientX:x, clientY:y, bubbles:true, cancelable:true, isPrimary:true });
+    cv.dispatchEvent(mk('pointerdown', 120, 300));
+    cv.dispatchEvent(mk('pointermove', 175, 300));
+  });
+  await sleep(900);
+  const after = await page.evaluate(()=> Math.round(window.__game.player.x));
+  await page.evaluate(()=>{
+    const cv = document.getElementById('game');
+    cv.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, pointerType:'touch', clientX:175, clientY:300, bubbles:true }));
+  });
+  check(after > before + 10, '摇杆：左下角拖动可移动角色', `${before} → ${after}`);
+
   // 章节切换按钮（先假装第一章已完成）
   await page.evaluate(()=>{
     const g = window.__game;

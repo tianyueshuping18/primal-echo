@@ -136,6 +136,23 @@ try{
   await page.keyboard.press('Escape');
   await sleep(200);
 
+  // 各章地貌截图与像素方差（确认主题真的切换了）
+  for(const ch of [2,4,7,10]){
+    await page.evaluate((c)=> window.__game.switchChapter(c), ch);
+    await sleep(900);
+    const shot = OUT + `/ch${ch}.png`;
+    await page.screenshot({ path: shot });
+    const v = await page.evaluate(()=>{
+      const c = document.getElementById('game');
+      const g = c.getContext('2d');
+      const d = g.getImageData(0,0,Math.min(160,c.width), Math.min(160,c.height)).data;
+      let min = 255, max = 0;
+      for(let i=0;i<d.length;i+=4){ const s2 = d[i]+d[i+1]+d[i+2]; if(s2<min)min=s2; if(s2>max)max=s2; }
+      return max - min;
+    });
+    check(v > 40, `章节渲染：第 ${ch} 章画面有层次`, 'variance=' + v);
+  }
+
   // 3D 模式（可用 SKIP_3D=1 跳过，省内存）
   if(process.env.SKIP_3D !== '1' && process.env.TEST_3D === '1'){
   const page3d = await browser.newPage();

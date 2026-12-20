@@ -79,18 +79,25 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .act:active{transform:scale(.94)}
 .act.skill{width:64px;height:64px;border-color:var(--ec,#8fb6ff)}
 .act.burst{width:64px;height:64px;border-color:rgba(255,220,140,.75)}
-.act.small{width:42px;height:42px;font-size:12px;color:#cfdcf0}
+.act.small{width:44px;height:44px;font-size:12px;color:#cfdcf0}
+.act.big{width:86px;height:86px;font-size:20px;font-weight:700;border-color:rgba(255,225,160,.7);
+  background:radial-gradient(circle at 35% 30%,rgba(120,150,200,.95),rgba(16,28,46,.95));box-shadow:0 8px 22px rgba(0,0,0,.55)}
+.actions{grid-template-columns:repeat(3,auto);align-items:end;justify-items:end}
+.moremenu{position:absolute;right:calc(14px + env(safe-area-inset-right));bottom:calc(190px + env(safe-area-inset-bottom));
+  display:flex;flex-direction:column;gap:8px;pointer-events:auto;z-index:12}
+.moremenu.hidden{display:none}
 .act .cdv{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(3,8,16,.82) calc(var(--p,0)*1turn),transparent 0);display:none}
 .act.cooling .cdv{display:block}
 .act .cdn{position:absolute;font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 4px #000}
 .act.ready.burst{box-shadow:0 0 18px rgba(255,214,120,.6),0 6px 18px rgba(0,0,0,.4)}
 
 .stick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));
-  width:112px;height:112px;border-radius:50%;border:1px dashed rgba(170,200,235,.45);
+  width:132px;height:132px;border-radius:50%;border:1px dashed rgba(170,200,235,.45);
+  transition:opacity .12s;
   background:radial-gradient(circle at 50% 50%, rgba(18,30,48,.42), rgba(8,14,24,.16));
   box-shadow:inset 0 0 18px rgba(0,0,0,.35);
   pointer-events:auto;display:none;place-items:center}
-.stick .knob{width:46px;height:46px;border-radius:50%;
+.stick .knob{width:56px;height:56px;border-radius:50%;
   background:radial-gradient(circle at 40% 35%,rgba(220,240,255,.5),rgba(90,130,190,.32));
   border:1px solid rgba(200,225,255,.55);box-shadow:0 0 14px rgba(120,180,240,.35),0 4px 12px rgba(0,0,0,.4)}
 body.touch .stick{display:grid}
@@ -171,7 +178,7 @@ body.touch .stick{display:grid}
 .rcard .t{font-size:10px;color:var(--dim);margin-top:2px}
 
 /* attack fx / dmg handled on canvas */
-#toast{position:absolute;left:50%;top:13%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:50;pointer-events:none}
+#toast{position:absolute;left:50%;top:18%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:50;pointer-events:none}
 .toast{padding:7px 14px;border-radius:10px;font-size:12px;background:rgba(8,16,28,.92);border:1px solid var(--line);color:#f2e6c8;
   animation:tf 2.2s forwards;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 @keyframes tf{0%{opacity:0;transform:translateY(8px)}12%{opacity:1;transform:none}80%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
@@ -428,6 +435,13 @@ body.hc .pc,body.hc .card,body.hc .panel,body.hc .quest,body.hc .pill,body.hc .b
 body.hc .hp,body.hc .en,body.hc .bar{box-shadow:0 0 0 1px rgba(255,255,255,.45)}
 body.hc .mini,body.hc .sub,body.hc .stat span{color:#cfe0f6}
 body.hc .act{border-width:2px}
+
+.tutbar{position:absolute;left:50%;top:calc(58px + env(safe-area-inset-top));transform:translateX(-50%);z-index:19;
+  display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:999px;pointer-events:none;
+  background:rgba(8,16,28,.86);border:1px solid rgba(232,200,135,.45);color:#ffe9bd;font-size:12px;
+  box-shadow:0 8px 22px rgba(0,0,0,.45)}
+.tutbar.hidden{display:none}
+.tutbar b{color:#0a1220;background:#e8c887;border-radius:999px;padding:1px 7px;font-size:11px}
 </style>
 </head>
 <body>
@@ -454,16 +468,20 @@ body.hc .act{border-width:2px}
       </div>
     </div>
     <div class="actions" id="actions">
-      <button class="act small" data-act="menu">≡</button>
-      <button class="act small" data-act="map">图</button>
+      <button class="act small" data-act="more">⋯</button>
       <button class="act small" data-act="interact">F</button>
-      <button class="act small" data-act="wish">祈</button>
-      <button class="act small" data-act="party">队</button>
-      <button class="act small" data-act="bag">包</button>
       <button class="act small" data-act="heavy">重</button>
-      <button class="act" data-act="attack">攻</button>
+      <button class="act small" data-act="dodge">闪</button>
       <button class="act skill" data-act="skill" id="btnSkill">E</button>
       <button class="act burst" data-act="burst" id="btnBurst">Q</button>
+      <button class="act big" data-act="attack">攻</button>
+    </div>
+    <div class="moremenu hidden" id="moreMenu">
+      <button class="act small" data-act="party">队</button>
+      <button class="act small" data-act="wish">祈</button>
+      <button class="act small" data-act="bag">包</button>
+      <button class="act small" data-act="map">图</button>
+      <button class="act small" data-act="menu">≡</button>
     </div>
     <div class="stick" id="stick"><div class="knob" id="knob"></div></div>
   </div>
@@ -481,6 +499,7 @@ body.hc .act{border-width:2px}
     </div>
   </div>
 
+  <div id="tutBar" class="tutbar hidden"><b id="tutStep">1/4</b><span id="tutText">用摇杆或 WASD 移动</span></div>
   <div id="locBanner" class="locbanner"></div>
   <div id="hint3d" class="hint3d"></div>
   <div id="combo" class="combo"></div>

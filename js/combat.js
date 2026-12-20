@@ -298,6 +298,22 @@ export class Combat {
     const id = activeId(), def = CHAR_BY_ID[id], st = statsOf(id);
     this.comboT = 1.15;
     this.attackAt = performance.now();
+    // 自动索敌：附近有敌人时先转向，太远就朝它突进一小段
+    const ranged0 = def.weapon === '弓' || def.weapon === '法器';
+    const seekR = ranged0 ? 360 : 260;
+    const pre = this.targetNear(player.x, player.y, seekR);
+    if(pre){
+      const angA = Math.atan2(pre.y - player.y, pre.x - player.x);
+      player.face = angA;
+      const gap = dist(pre, player) - pre.r;
+      if(!ranged0 && gap > 90){
+        player.dashT = 0.12;
+        player.dashX = Math.cos(angA) * 520;
+        player.dashY = Math.sin(angA) * 520;
+        this.effects.push({ kind:'bolt', x:player.x, y:player.y, x2:player.x + Math.cos(angA)*70, y2:player.y + Math.sin(angA)*70,
+          color: ELEMENTS[def.elem].color, life:0.14, max:0.14 });
+      }
+    }
     this.combo = (this.combo % 3) + 1;
     const finisher = this.combo === 3;
     const ranged = def.weapon === '弓' || def.weapon === '法器';

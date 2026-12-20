@@ -27,7 +27,7 @@ export function initUI(game){
     if(close) closePanel();
   });
   // 快捷动作按钮
-  $('#actions')?.addEventListener('click', e=>{
+  const actHandler = (e)=>{
     const b = e.target.closest('[data-act]');
     if(!b) return;
     const act = b.dataset.act;
@@ -35,13 +35,17 @@ export function initUI(game){
     if(act === 'skill')  G.onSkill?.();
     if(act === 'burst')  G.onBurst?.();
     if(act === 'heavy')  G.onHeavy?.();
+    if(act === 'dodge')  G.onDodge?.();
+    if(act === 'more'){ document.getElementById('moreMenu')?.classList.toggle('hidden'); }
     if(act === 'interact') G.onInteract?.();
     if(act === 'party') openPanel('party');
     if(act === 'wish')  openPanel('wish');
     if(act === 'bag')   openPanel('bag');
     if(act === 'map')   openPanel('map');
     if(act === 'menu')  openPanel('menu');
-  });
+  };
+  $('#actions')?.addEventListener('click', actHandler);
+  $('#moreMenu')?.addEventListener('click', actHandler);
 }
 
 export function isPanelOpen(){ return !!currentPanel; }
@@ -996,6 +1000,15 @@ function panelGuide(panel){
     grid.appendChild(row);
   }
   panel.appendChild(grid);
+  const replay = el('button','btn ghost','重新播放新手教程');
+  replay.style.marginTop = '10px';
+  replay.onclick = ()=>{
+    state.flags.tutStep = 0; state.flags.tut = {};
+    save();
+    closePanel();
+    toast('教程已重置：跟着顶部提示走一遍', 2400);
+  };
+  panel.appendChild(replay);
   const tip = el('div','mini','提示：拖动画面可以转视角；移动时视角会自动回到背后。');
   tip.style.cssText = 'margin-top:10px;color:#c8d8ee';
   panel.appendChild(tip);
