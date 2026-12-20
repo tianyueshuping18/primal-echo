@@ -216,6 +216,8 @@ function switchChapter(n){
   state.chapter = n;
   state.flags = state.flags || {};
   save();
+  state.chapterStart = state.chapterStart || {};
+  state.chapterStart[n] = Date.now();
   buildWorld(n, false);
   try{ setAmbient(world.theme); }catch(e){}
   if(mode3d && ThreeViewClass && view3d){
@@ -311,6 +313,33 @@ function endTrial(){
   combat.reset();
   toast(`离开回廊 · 最高 ${state.trial.best} 波`, 2400);
   save(); updateHUD();
+}
+
+function showChapterSummary(ch){
+  if(document.getElementById('chsum')) return;
+  const cfg = CHAPTERS[ch] || CHAPTERS[1];
+  const c = state.counters[ch] || { kill:0, chest:0, totem:0, boss:0 };
+  const start = (state.chapterStart && state.chapterStart[ch]) || Date.now();
+  const mins = Math.max(1, Math.round((Date.now() - start) / 60000));
+  const w = document.createElement('div');
+  w.id = 'chsum'; w.className = 'endwrap';
+  w.innerHTML = `
+    <div>
+      <div class="etitle">${cfg.name}</div>
+      <div class="esub">幕 终 · 第 ${ch} 章结算</div>
+      <div class="ecard" style="margin-top:18px">
+        <span>用时</span><b>${mins} 分钟</b>
+        <span>击败</span><b>${c.kill}</b>
+        <span>宝箱</span><b>${c.chest}</b>
+        <span>方碑</span><b>${c.totem}</b>
+        <span>首领</span><b>${c.boss ? '已击破' : '—'}</b>
+        <span>主线</span><b>${cfg.quests.length} 幕全清</b>
+      </div>
+      <div class="enter" id="chsumClose">继续</div>
+    </div>`;
+  document.getElementById('app').appendChild(w);
+  sfx.wish(4);
+  w.querySelector('#chsumClose').onclick = ()=> w.remove();
 }
 
 function showEnding(){
@@ -756,7 +785,9 @@ function update(dt, t){
     state.flags.actEnd = state.flags.actEnd || {};
     if(!state.flags.actEnd[state.chapter]){
       state.flags.actEnd[state.chapter] = true; save();
-      cinematic('幕 终', (CHAPTERS[state.chapter] || CHAPTERS[1]).name);
+      const chNow = state.chapter;
+      cinematic('幕 终', (CHAPTERS[chNow] || CHAPTERS[1]).name);
+      setTimeout(()=> showChapterSummary(chNow), 1600);
     }
   }
 
