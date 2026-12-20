@@ -1,5 +1,5 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
-import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE } from './data.js';
+import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE, ENEMIES, REACTIONS } from './data.js';
 import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
@@ -161,7 +161,7 @@ export function openPanel(name, arg){
   root.innerHTML = ''; root.appendChild(wrap);
   const B = {
     party: panelParty, wish: panelWish, bag: panelBag, map: panelMap, menu: panelMenu, char: panelChar,
-    daily: panelDaily, ach: panelAch, trial: panelTrial, guide: panelGuide, side: panelSide, recall: panelRecall,
+    daily: panelDaily, ach: panelAch, trial: panelTrial, guide: panelGuide, side: panelSide, recall: panelRecall, codex: panelCodex,
   }[name];
   if(B) B(panel, arg);
   panel.querySelectorAll('[data-close]').forEach(b=> b.onclick = closePanel);
@@ -468,6 +468,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnQuality" style="padding:6px 12px;font-size:12px">画质：高</button>
         <button class="btn ghost" id="btnSide" style="padding:6px 12px;font-size:12px">支线目标</button>
         <button class="btn ghost" id="btnRecall" style="padding:6px 12px;font-size:12px">首领回忆</button>
+        <button class="btn ghost" id="btnCodex" style="padding:6px 12px;font-size:12px">资料馆</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -493,6 +494,8 @@ function panelMenu(panel){
       sfx.ui();
     };
   }
+  const cb = panel.querySelector('#btnCodex');
+  if(cb) cb.onclick = ()=> openPanel('codex');
   const rb = panel.querySelector('#btnRecall');
   if(rb) rb.onclick = ()=> openPanel('recall');
   const sb = panel.querySelector('#btnSide');
@@ -867,4 +870,48 @@ function panelRecall(panel){
     grid.appendChild(card);
   }
   panel.appendChild(grid);
+}
+
+
+// ── 资料馆：敌人 / 宝箱 / 祈愿 / 反应 ────────────────
+function panelCodex(panel){
+  panel.innerHTML = '';
+  head(panel, '资料馆', '数值与概率都来自游戏内真实配置');
+  const tabs = el('div','tabs');
+  const body = el('div');
+  const views = {
+    敌人(){ 
+      return Object.entries(ENEMIES).map(([k,e])=>`<div class="stat"><span>${e.name} <span class="tag">${ELEMENTS[e.elem]?.name||'无'}</span></span>
+        <b>HP ${e.hp} · ATK ${e.atk}</b></div>`).join('');
+    },
+    宝箱(){
+      return Object.entries(CHEST_TABLE).map(([k,c])=>`<div class="stat"><span>${c.name}</span>
+        <b>💎${c.primogems} 🪙${c.mora} 📖${c.books}</b></div>`).join('');
+    },
+    祈愿(){
+      return `<div class="stat"><span>五星基础概率</span><b>0.6%</b></div>
+        <div class="stat"><span>软保底</span><b>第 74 抽起递增</b></div>
+        <div class="stat"><span>硬保底</span><b>90 抽必出</b></div>
+        <div class="stat"><span>四星保底</span><b>10 抽内必出</b></div>
+        <div class="stat"><span>限定池</span><b>50% UP，歪了下次必中</b></div>
+        <div class="stat"><span>单抽消耗</span><b>120 原石</b></div>`;
+    },
+    反应(){
+      const seen = new Set();
+      return REACTIONS.filter(r=>{ const k = r.name; if(seen.has(k)) return false; seen.add(k); return true; })
+        .map(r=>`<div class="stat"><span>${r.name}</span><b>×${r.mult}</b></div>`).join('');
+    },
+  };
+  let cur = '敌人';
+  const render = ()=>{
+    body.innerHTML = `<div class="card" style="line-height:2">${views[cur]()}</div>`;
+  };
+  for(const k of Object.keys(views)){
+    const t = el('div','tab' + (k===cur?' on':''), k);
+    t.onclick = ()=>{ cur = k; [...tabs.children].forEach(x=>x.classList.toggle('on', x===t)); render(); sfx.ui(); };
+    tabs.appendChild(t);
+  }
+  panel.appendChild(tabs);
+  panel.appendChild(body);
+  render();
 }

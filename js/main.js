@@ -333,15 +333,21 @@ function trialTick(dt){
   trial.wave++;
   if(trial.wave > state.trial.best){ state.trial.best = trial.wave; }
   const pool = ['wanderer','archer','slime_pyro','slime_hydro','hound','golem','shaman'];
+  const boost = state.flags.ending ? 1.35 : 1;
   const n = 2 + Math.min(6, Math.floor(trial.wave/2));
   const r = 150 + trial.wave*6;
   for(let i=0;i<n;i++){
     const a = (i/n)*Math.PI*2 + Math.random();
     const type = pool[(trial.wave + i) % pool.length];
     const e = combat.spawnEnemy(type, player.x + Math.cos(a)*r, player.y + Math.sin(a)*r);
-    if(e){ const mul = 1 + trial.wave*0.12; e.maxHp = Math.round(e.maxHp*mul); e.hp = e.maxHp; e.atk = Math.round(e.atk*(1 + trial.wave*0.06)); }
+    if(e){
+      const mul = (1 + trial.wave*0.12) * boost;
+      e.maxHp = Math.round(e.maxHp*mul); e.hp = e.maxHp;
+      e.atk = Math.round(e.atk*(1 + trial.wave*0.06) * boost);
+    }
   }
-  grant({ primogems: 30 + trial.wave*10, mora: 200 + trial.wave*80, books: trial.wave % 3 === 0 ? 1 : 0 });
+  const rw = state.flags.ending ? 1.5 : 1;
+  grant({ primogems: Math.round((30 + trial.wave*10)*rw), mora: Math.round((200 + trial.wave*80)*rw), books: trial.wave % 3 === 0 ? 1 : 0 });
   toast(`第 ${trial.wave} 波`, 1400);
   trial.gap = 2.2;
   updateHUD();
