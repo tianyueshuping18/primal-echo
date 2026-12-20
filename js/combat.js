@@ -1,7 +1,7 @@
 // ── 战斗：敌人 / 元素反应 / 技能 / 特效 ───────────────────────────
 import { ENEMIES, ELEMENTS, REACTIONS, CHAR_BY_ID } from './data.js';
 import { clamp, dist, randInt, pick, chance, rnd, toast, fmt } from './util.js';
-import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds } from './state.js';
+import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus } from './state.js';
 import { sfx } from './audio.js';
 
 const ENEMY_RES = 0.1;
@@ -117,7 +117,9 @@ export class Combat {
     } else if(elem !== 'none' && elem !== 'anemo' && elem !== 'geo'){
       e.aura = elem; e.auraT = 8;
     }
-    const isCrit = Math.random() < crit + amp;
+    const isCrit = Math.random() < crit + amp + resonanceBonus().crit;
+    const rb = resonanceBonus();
+    if(rx) m *= (1 + rb.reaction);
     let dmg = atk * m * (1 - e.res) * (isCrit ? critMult : 1);
     dmg *= rnd(0.94, 1.06);
     dmg = Math.max(1, Math.round(dmg));
@@ -336,7 +338,10 @@ export class Combat {
     }
   }
 
-  gainEnergy(id, n){ this.energy[id] = Math.min(120, (this.energy[id]||0) + n); }
+  gainEnergy(id, n){
+    const rb = resonanceBonus();
+    this.energy[id] = Math.min(120, (this.energy[id]||0) + n * (1 + rb.energy));
+  }
 
   skillVfx(player, def, sk){
     const col = ELEMENTS[def.elem].color;

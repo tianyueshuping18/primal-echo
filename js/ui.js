@@ -1,7 +1,7 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
 import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE } from './data.js';
 import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain,
-         refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey,
+         refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';

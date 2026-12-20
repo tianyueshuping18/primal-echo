@@ -5,7 +5,8 @@ import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE } from './data.js';
 import { CHAPTERS } from './chapters.js';
 import { sfx, unlockAudio } from './audio.js';
 import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant,
-         hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync } from './state.js';
+         hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync,
+         resonance, resonanceBonus } from './state.js';
 import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults, showDialogue, dialogueOpen } from './ui.js';
 import { clamp, dist, lerp, toast, rnd, fmt, isTouch, $ } from './util.js';
 
@@ -472,7 +473,7 @@ function update(dt, t){
     // 屏幕输入按相机方位旋转到世界方向
     const a = -camYaw, ca = Math.cos(a), sa = Math.sin(a);
     const nx = (mx*ca - my*sa)/m, ny = (mx*sa + my*ca)/m;
-    let sp = player.speed;
+    let sp = player.speed * (1 + (resonanceBonus?.()?.speed || 0));
     const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
     if(sprint && player.stamina > 1){ sp *= 1.62; player.stamina = Math.max(0, player.stamina - 26*dt); }
     else player.stamina = Math.min(100, player.stamina + 20*dt);

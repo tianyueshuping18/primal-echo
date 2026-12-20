@@ -88,6 +88,38 @@ export function activeId(){ return state.party[state.active] || partyIds()[0] ||
 export function activeDef(){ return CHAR_BY_ID[activeId()]; }
 export function activeState(){ return state.chars[activeId()]; }
 
+// ── 元素共鸣：队伍里同元素 2 人触发 ───────────────────
+const RESONANCE = {
+  pyro:    { name:'热诚之火', desc:'全队攻击力 +10%', atk:0.10 },
+  hydro:   { name:'愈疗之水', desc:'全队生命上限 +15%', hp:0.15 },
+  electro: { name:'迅雷之契', desc:'元素能量获取 +20%', energy:0.20 },
+  cryo:    { name:'破冰之刃', desc:'暴击率 +10%', crit:0.10 },
+  anemo:   { name:'疾风之约', desc:'移动速度 +8%', speed:0.08 },
+  geo:     { name:'坚岩之诺', desc:'护盾强效 +15%', shield:0.15 },
+  dendro:  { name:'草木之息', desc:'元素反应伤害 +8%', reaction:0.08 },
+};
+export function resonance(){
+  const counts = {};
+  for(const id of state.party){
+    if(!id) continue;
+    const c = CHAR_BY_ID[id];
+    if(!c) continue;
+    counts[c.elem] = (counts[c.elem] || 0) + 1;
+  }
+  const list = [];
+  for(const [elem, n] of Object.entries(counts)){
+    if(n >= 2 && RESONANCE[elem]) list.push(Object.assign({ elem }, RESONANCE[elem]));
+  }
+  return list;
+}
+export function resonanceBonus(){
+  const b = { atk:0, hp:0, energy:0, crit:0, speed:0, shield:0, reaction:0 };
+  for(const r of resonance()){
+    for(const k of Object.keys(b)) if(r[k]) b[k] += r[k];
+  }
+  return b;
+}
+
 // ── 数值成长 ───────────────────────────────────────────
 export function weaponOf(id){
   const c = state.chars[id];
@@ -99,8 +131,9 @@ export function statsOf(id){
   if(!def || !cs) return { hp:1000, atk:60, def:40, wAtk:0 };
   const lv = cs.level, asc = cs.asc;
   const ascMult = 1 + (asc-1) * 0.13;
-  const hp  = Math.round(def.baseHP  * (1 + 0.072*(lv-1)) * ascMult);
-  const atk = Math.round(def.baseATK * (1 + 0.058*(lv-1)) * ascMult);
+  const rb = resonanceBonus();
+  const hp  = Math.round(def.baseHP  * (1 + 0.072*(lv-1)) * ascMult * (1 + rb.hp));
+  const atk = Math.round(def.baseATK * (1 + 0.058*(lv-1)) * ascMult * (1 + rb.atk));
   const dfn = Math.round(def.baseDEF * (1 + 0.050*(lv-1)) * ascMult);
   const w = weaponOf(id);
   const wAtk = Math.round(atk * (w ? w.atk : 0));
