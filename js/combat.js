@@ -56,7 +56,8 @@ export class Combat {
   spawnEnemy(type, x, y, group=null){
     const d = ENEMIES[type];
     if(!d) return null;
-    const scale = 1 + 0.05 * Math.max(0, this.teamLevel() - 20);
+    const ngMul = 1 + 0.25 * (state.ng || 0);
+    const scale = (1 + 0.05 * Math.max(0, this.teamLevel() - 20)) * ngMul;
     const hp = Math.round(d.hp * scale), atk = Math.round(d.atk * scale);
     const e = {
       id: 'e'+(this.enemies.length+1)+'_'+type,

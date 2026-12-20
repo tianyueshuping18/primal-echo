@@ -100,6 +100,14 @@ st.doAscend(cid2);
 assert(state.chars[cid2].asc === 3, '突破：消耗晶核并提升阶级');
 assert(state.materials.crystal < 20, '突破：晶核被扣除 (' + state.materials.crystal + ')');
 
+// 二周目敌人强化
+state.ng = 0;
+const eN0 = combat.spawnEnemy('wanderer', player.x + 300, player.y);
+state.ng = 1;
+const eN1 = combat.spawnEnemy('wanderer', player.x + 340, player.y);
+assert(eN1.maxHp > eN0.maxHp, '二周目：敌人血量提升 (' + eN0.maxHp + '→' + eN1.maxHp + ')');
+state.ng = 0;
+
 // 武器精炼
 const w0 = state.weapons[0];
 state.weaponRef[w0] = 1;      // 前面 120 抽可能已经把精炼顶满，这里重置再测

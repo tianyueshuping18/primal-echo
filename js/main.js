@@ -367,12 +367,26 @@ function showEnding(){
       </div>
       <div class="mini" style="margin-top:14px;color:#8fa6c6">进度已自动保存；设置里可导出存档，也能重开新旅程</div>
       <div class="enter" id="btnEndingClose">回到风里</div>
+      <div class="stayportrait" id="btnNgPlus" style="margin-top:12px">开启二周目（敌人更强，保留角色与武器）</div>
     </div>`;
   document.getElementById('app').appendChild(w);
   sfx.levelup();
   setTimeout(()=>sfx.wish(5), 700);
   state.flags.ending = true; save();
   w.querySelector('#btnEndingClose').onclick = ()=> w.remove();
+  const ngBtn = w.querySelector('#btnNgPlus');
+  if(ngBtn) ngBtn.onclick = ()=>{
+    state.ng = (state.ng || 0) + 1;
+    for(const id of Object.keys(state.chains)) state.chains[id] = { index: 0, progress: {} };
+    for(const id of Object.keys(state.worlds)) state.worlds[id] = { opened: [], totems: [], bossDead: false };
+    state.counters = { 1:{kill:0,totem:0,chest:0,boss:0,talk:{}}, 2:{kill:0,totem:0,chest:0,boss:0,talk:{}}, 3:{kill:0,totem:0,chest:0,boss:0,talk:{} } };
+    for(const ch of [4,5,6,7,8,9,10]) state.counters[ch] = { kill:0, totem:0, chest:0, boss:0, talk:{} };
+    state.flags.actEnd = {}; state.flags.ending = false;
+    state.chapter = 1;
+    save();
+    w.remove();
+    location.reload();
+  };
 }
 
 function trialTick(dt){

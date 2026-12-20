@@ -70,7 +70,8 @@ export function load(){
   if(!state.chains[2]) state.chains[2] = { index:0, progress:{} };
   if(!state.chains[3]) state.chains[3] = { index:0, progress:{} };
   state.worlds = Object.assign(base.worlds, raw.worlds || {});
-  state.chapter = [1,2,3].includes(raw.chapter) ? raw.chapter : 1;
+  state.chapter = [1,2,3,4,5,6,7,8,9,10].includes(raw.chapter) ? raw.chapter : 1;
+  state.ng = Math.max(0, raw.ng || 0);
   state.profile = Object.assign({ name:'回响者', gender:'f' }, raw.profile || {});
   if(!state.worlds[state.chapter]) state.worlds[state.chapter] = { opened:[], totems:[], bossDead:false };
   state.stats = Object.assign(base.stats, raw.stats || {});
