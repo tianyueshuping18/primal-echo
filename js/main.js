@@ -2,8 +2,7 @@
 import { World, T, CHAPTER_MAP } from './world.js';
 import { Combat } from './combat.js';
 import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE } from './data.js';
-import { DIALOGUES as D1 } from './story.js';
-import { DIALOGUES as D2 } from './story2.js';
+import { CHAPTERS } from './chapters.js';
 import { sfx, unlockAudio } from './audio.js';
 import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant,
          hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync } from './state.js';
@@ -180,7 +179,7 @@ function switchChapter(n){
   S_sync();
   persist();
   updateHUD();
-  toast(n === 2 ? '抵达苍岩台地' : '回到风起之野', 2200);
+  toast('抵达 ' + (CHAPTER_MAP[n]?.name || ''), 2200);
 }
 
 function persist(){
@@ -297,32 +296,35 @@ function nearestPoi(){
   }
   return best;
 }
+const BARK_POOL = [
+  '路还长。先把眼前这群清干净。',
+  '你身上的回响比上个月亮了。是好事，也未必。',
+  '我在这儿等了很多年，等的人不是你，但也不差。',
+  '别信碑上的字。写字的都没活下来。',
+  '这地方以前不叫这个名字。改名的原因，没人肯说。',
+  '如果要走，就把灯留下。灯比人可靠。',
+];
+
 function talkTo(p){
-  const ch = state.chains[state.chapter] || { index:0 };
-  const qi = ch.index;
-  const D = state.chapter === 2 ? D2 : D1;
+  const cfg = CHAPTERS[state.chapter] || CHAPTERS[1];
+  const D = cfg.dialogues || {};
+  const npcIds = Object.keys(cfg.npcs || {});
+  const guide = npcIds[0];
+  const qi = (state.chains[state.chapter] || { index: 0 }).index;
   let lines = null;
-  if(state.chapter === 1 && p.npc === 'lan'){
-    if(qi === 0)      lines = D1.intro;
-    else if(qi === 1) lines = [{ who:'lan', text:'荒原上的游荡者，别客气——它们先动的手。' }];
-    else if(qi === 2) lines = D1.afterKill;
-    else if(qi === 3) lines = D1.totemsDone;
-    else if(qi === 4) lines = [{ who:'lan', text:'北境那边，裂界正开着口子。去吧，我在营地守着灯。' }];
-    else              lines = [{ who:'lan', text:'风把你的名字带到很远的地方去了。' }];
-  } else if(state.chapter === 2 && p.npc === 'cen'){
-    if(qi === 0)      lines = D2.intro;
-    else if(qi === 1) lines = [{ who:'cen', text:'台地上的东西在乱走。清掉它们，我才看得清碑。' }];
-    else if(qi === 2) lines = [{ who:'cen', text:'井枯了，粮也快没了。开几个箱子，别空手回来。' }];
-    else if(qi === 3) lines = D2.midway;
-    else if(qi === 4) lines = [{ who:'cen', text:'碑下压着东西，它会咬人。去吧，我在这儿看着石头。' }];
-    else              lines = [{ who:'cen', text:'石头立回去了。台地今晚会安静一点。' }];
+
+  if(p.npc === guide){
+    if(qi === 0) lines = D.intro;
+    else if(qi === 1) lines = [{ who: guide, text: '还没清干净。清了再回来，我才敢往下说。' }];
+    else if(qi === 2) lines = [{ who: guide, text: '补给还没备齐。箱子在那里，别客气。' }];
+    else if(qi === 3) lines = D.midway;
+    else if(qi === 4) lines = [{ who: guide, text: '前面的路开着。灯我留着，你去吧。' }];
+    else lines = [{ who: guide, text: '事情办完了。风把你的名字带走了，带到很远。' }];
   } else if(p.npc === 'mo'){
-    if(state.world.bossDead) lines = D.afterBoss;
-    else lines = [{ who:'mo', text:'……还没到时候。先把拦路的那东西挪开。' }];
-  } else if(state.chapter === 2 && (p.npc === 'jin' || p.npc === 'hui')){
-    lines = p.npc === 'jin'
-      ? [{ who:'jin', text:'窑火不认石头，只认耐心。你打怪的时候，我在烧下一批砖。' }]
-      : [{ who:'hui', text:'水还在往上走。你要是听见地底下有滴水声，别回头。' }];
+    lines = state.world.bossDead ? D.afterBoss : [{ who:'mo', text:'……还没到时候。先把拦路的东西挪开。' }];
+  } else {
+    const h = String(p.npc).split('').reduce((a,c)=> a + c.charCodeAt(0), 0);
+    lines = [{ who: p.npc, text: BARK_POOL[h % BARK_POOL.length] }];
   }
   if(!lines) return;
   showDialogue(lines, ()=>{
@@ -453,9 +455,10 @@ function update(dt, t){
     const bx = (bp.tx+0.5)*world.ts, by = (bp.ty+0.5)*world.ts;
     if(bossQuest && Math.hypot(bx-player.x, by-player.y) < 300){
       bossSpawned = true;
-      combat.spawnBoss(bp);
       sfx.boss();
-      showDialogue(state.chapter === 2 ? D2.bossIntro : D1.bossIntro);
+      const cfgB = CHAPTERS[state.chapter] || CHAPTERS[1];
+      combat.spawnBoss(bp, cfgB.boss);
+      showDialogue(cfgB.dialogues.bossIntro);
     }
   }
   if(bp && !state.world.bossDead && !bossQuest && !state.flags.bossHint &&
@@ -517,8 +520,12 @@ function drawMini(){
 }
 function locName(){
   const t = world.tileAt(Math.floor(player.x/world.ts), Math.floor(player.y/world.ts));
-  const home = state.chapter === 2 ? '苍岩台地' : '风起之野';
-  let base = t === T.STONE ? (state.chapter === 2 ? '石心之阶' : '苍岩台地') : t === T.SAND ? (state.chapter === 2 ? '台地营地' : '风起营地') : home;
+  const cfg = CHAPTERS[state.chapter] || CHAPTERS[1];
+  const home = cfg.name;
+  let base = t === T.WATER ? home + ' · 浅滩'
+    : t === T.STONE ? home + ' · 石阶'
+    : t === T.SAND ? home + ' · 营地'
+    : home;
   const b = world.pois.find(p=>p.type==='boss');
   if(b && Math.hypot((b.tx+0.5)*world.ts - player.x, (b.ty+0.5)*world.ts - player.y) < 400) base = '深渊裂界';
   return base;

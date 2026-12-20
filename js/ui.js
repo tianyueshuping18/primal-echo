@@ -5,9 +5,8 @@ import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLeve
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
-import { NPCS as NPCS1, ACT_NAMES as ACT1 } from './story.js';
-import { NPCS as NPCS2, ACT_NAMES as ACT2 } from './story2.js';
-const NPCS = Object.assign({}, NPCS1, NPCS2);
+import { CHAPTERS, CHAPTER_COUNT } from './chapters.js';
+const NPCS = Object.fromEntries(Object.values(CHAPTERS).flatMap(c=> Object.entries(c.npcs || {})).map(([id,n])=> [id, n]));
 import { sfx, setAudio, audioOn, setVolume, audioVolume } from './audio.js';
 import { el, $, fmt, clamp, toast, isTouch, store } from './util.js';
 import { SAVE_KEY } from './state.js';
@@ -373,17 +372,31 @@ function panelMap(panel){
   // 章节移动
   const ch = chain();
   const qs = questList();
-  if(ch.index >= qs.length && G.switchChapter){
-    const target = state.chapter === 1 ? 2 : 1;
-    const b = el('button','btn', state.chapter === 1 ? '⇢ 前往苍岩台地（第二章）' : '⇠ 返回风起之野（序章）');
-    b.style.marginTop = '10px';
-    b.onclick = ()=>{ closePanel(); G.switchChapter(target); };
-    panel.appendChild(b);
-    const tip = el('div','mini', state.chapter === 1
-      ? '序章已完成。台地上的水在倒流，守碑人岑在等你。'
-      : '第二章已完成。第三颗钉子在墟海底下——待续。');
-    tip.style.cssText = 'margin-top:6px;color:#c8d8ee';
-    panel.appendChild(tip);
+  const CH_NAME = Object.fromEntries(Object.values(CHAPTERS).map(c=> [c.id, c.name]));
+  if(G.switchChapter){
+    const row = el('div','row'); row.style.marginTop = '10px'; row.style.gap = '8px';
+    const done = ch.index >= qs.length;
+    const nextCh = state.chapter + 1;
+    if(done && nextCh <= CHAPTER_COUNT){
+      const b = el('button','btn', `⇢ 前往 ${CH_NAME[nextCh]}`);
+      b.onclick = ()=>{ closePanel(); G.switchChapter(nextCh); };
+      row.appendChild(b);
+    } else if(done && nextCh > CHAPTER_COUNT){
+      const tip = el('div','mini','三十幕全部走完。回响者身上的钉子，还钉着。');
+      tip.style.cssText = 'color:#ffe0a3';
+      row.appendChild(tip);
+    }
+    if(state.chapter > 1){
+      const b2 = el('button','btn ghost', `⇠ 返回 ${CH_NAME[state.chapter-1]}`);
+      b2.onclick = ()=>{ closePanel(); G.switchChapter(state.chapter-1); };
+      row.appendChild(b2);
+    }
+    if(row.children.length) panel.appendChild(row);
+    const doneTip = el('div','mini', done
+      ? '本章已完成，可以前往下一章。'
+      : `本章进度 ${ch.index}/${qs.length}，做完才能开下一章。`);
+    doneTip.style.cssText = 'margin-top:6px;color:#c8d8ee';
+    panel.appendChild(doneTip);
   }
 
   const wps = G.world.pois.filter(p=>p.type==='waypoint');
@@ -398,7 +411,7 @@ function panelMap(panel){
 
 // 菜单
 function panelMenu(panel){
-  head(panel, '设置', `原初回响 · v1.1　${state.chapter === 2 ? '第二章 · 苍岩台地' : '序章 · 风起之野'}`);
+  head(panel, '设置', `原初回响 · v1.8　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name}`);
   const box = el('div','grid');
   box.innerHTML = `
     <div class="card">

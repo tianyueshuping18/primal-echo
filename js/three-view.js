@@ -51,6 +51,8 @@ export class ThreeView {
 
     this.enemyMeshes = new Map();
     this.dmgLayer = document.getElementById('dmgLayer');
+    this.ehpLayer = document.getElementById('ehpLayer');
+    this.ehpMap = new Map();
     this.effectMeshes = [];
     this.groundY = 0;
     this.tmp = new THREE.Vector3();
@@ -232,6 +234,9 @@ export class ThreeView {
       new THREE.MeshPhongMaterial({ color: 0xdfe8f5, shininess: 90 }));
     this.weaponMesh.position.set(0.3, 0.8, 0.1);
     this.weaponMesh.rotation.z = -0.3; g.add(this.weaponMesh);
+    this.elemRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 6, 24),
+      new THREE.MeshBasicMaterial({ color: 0x66e0b0, transparent: true, opacity: 0.55 }));
+    this.elemRing.rotation.x = Math.PI/2; this.elemRing.position.y = 0.05; g.add(this.elemRing);
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.34, 18),
       new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }));
     shadow.rotation.x = -Math.PI/2; shadow.position.y = 0.02; g.add(shadow);
@@ -248,6 +253,7 @@ export class ThreeView {
     const hairCol = def.id === 'lin' ? 0xff8a5c : def.id === 'lan' ? 0x7fd0ff :
       def.id === 'ji' ? 0xbfeeff : def.id === 'chi' ? 0xff6a4a : 0xffd9a8;
     this.hairMat.color.setHex(hairCol);
+    if(this.elemRing) this.elemRing.material.color.setHex(c);
     const w = def.weapon;
     this.weaponMesh.geometry.dispose();
     this.weaponMesh.geometry = w === '双手剑' ? new THREE.BoxGeometry(0.1, 1.35, 0.26)
@@ -327,6 +333,44 @@ export class ThreeView {
     }
   }
 
+  syncEnemyBars(combat){
+    if(!this.ehpLayer) return;
+    const seen = new Set();
+    const v = new THREE.Vector3();
+    for(const e of combat.enemies){
+      if(e.dead) continue;
+      const d = Math.hypot(e.x - (this.playerRoot.position.x * this.ts + this.world.pxW/2),
+                           e.y - (this.playerRoot.position.z * this.ts + this.world.pxH/2));
+      if(d > 26 * this.ts) continue;
+      seen.add(e.id);
+      let box = this.ehpMap.get(e.id);
+      if(!box){
+        box = document.createElement('div');
+        box.className = 'ehp' + (e.boss ? ' boss' : '');
+        box.innerHTML = '<i style="width:100%"></i><span class="aura"></span>';
+        this.ehpLayer.appendChild(box);
+        this.ehpMap.set(e.id, box);
+      }
+      const fill = box.firstChild;
+      fill.style.width = Math.max(0, Math.min(100, e.hp / e.maxHp * 100)).toFixed(1) + '%';
+      const aura = box.lastChild;
+      if(e.aura){
+        aura.style.background = '#' + (ELEM_HEX[e.aura] ?? 0xffffff).toString(16).padStart(6, '0');
+        aura.style.display = 'block';
+      } else aura.style.display = 'none';
+      v.set(e.x / this.ts - this.world.pxW/this.ts/2, e.boss ? 2.9 : 1.55, e.y / this.ts - this.world.pxH/this.ts/2);
+      v.project(this.camera);
+      const sx = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      box.style.transform = `translate(-50%,-50%) translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`;
+      box.classList.add('on');
+      box.style.opacity = v.z > 1 ? '0' : '1';
+    }
+    for(const [id, box] of this.ehpMap){
+      if(!seen.has(id)){ box.remove(); this.ehpMap.delete(id); }
+    }
+  }
+
   syncDamageNumbers(combat){
     if(!this.dmgLayer) return;
     for(const n of combat.numbers){
@@ -378,6 +422,11 @@ export class ThreeView {
     const smooth = 1 - Math.exp(-9 * dt);
     this.camera.position.lerp(target, smooth);
     this.camera.lookAt(px, 1.15, pz);
+    if(this.elemRing){
+      const t = performance.now()/1000;
+      this.elemRing.scale.setScalar(1 + Math.sin(t*2.4)*0.06);
+      this.elemRing.material.opacity = 0.42 + Math.sin(t*2.4)*0.12;
+    }
     // 走动时轻微上下起伏
     if(moving) this.playerRoot.position.y = Math.abs(Math.sin(player.anim)) * 0.06;
   }
@@ -412,6 +461,7 @@ export class ThreeView {
     this.spawnEffects(combat);
     this.updateEffects(dt);
     this.syncDamageNumbers(combat);
+    this.syncEnemyBars(combat);
     this.renderer.render(this.scene, this.camera);
   }
 }

@@ -300,6 +300,15 @@ body.portrait .rotate{display:grid}
 .dmg{position:absolute;transform:translate(-50%,-50%);font:700 14px system-ui;color:#fff;
   text-shadow:0 2px 6px rgba(0,0,0,.85);will-change:transform,opacity;white-space:nowrap}
 .dmg.crit{font-size:19px;color:#ffd166}
+
+.ehplayer{position:absolute;inset:0;pointer-events:none;z-index:17;overflow:hidden}
+.ehp{position:absolute;transform:translate(-50%,-50%);width:38px;height:5px;border-radius:3px;
+  background:rgba(4,10,18,.75);border:1px solid rgba(255,255,255,.18);overflow:hidden;opacity:0}
+.ehp.on{opacity:1}
+.ehp i{display:block;height:100%;background:linear-gradient(90deg,#ff6b6b,#ffb0b0);transition:width .12s}
+.ehp.boss{width:120px;height:8px;border-color:rgba(180,150,255,.5)}
+.ehp.boss i{background:linear-gradient(90deg,#7b5cff,#c9a6ff)}
+.ehp .aura{position:absolute;left:-9px;top:-1px;width:6px;height:6px;border-radius:50%}
 </style>
 </head>
 <body>
@@ -342,6 +351,7 @@ body.portrait .rotate{display:grid}
   <div id="locBanner" class="locbanner"></div>
   <div id="hint3d" class="hint3d"></div>
   <div id="dmgLayer" class="dmglayer"></div>
+  <div id="ehpLayer" class="ehplayer"></div>
   <div id="toast"></div>
 
   <div class="rotate" id="rotateScreen">

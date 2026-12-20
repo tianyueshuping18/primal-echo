@@ -1,7 +1,6 @@
 // ── 存档 / 进度 ───────────────────────────────────────────────────
 import { CHARS, CHAR_BY_ID, WEAPONS, ASCEND_CAP } from './data.js';
-import { STORY_QUESTS } from './story.js';
-import { STORY_QUESTS as STORY2_QUESTS } from './story2.js';
+import { CHAPTERS } from './chapters.js';
 import { store, clamp, toast, fmt } from './util.js';
 
 export const SAVE_KEY = 'primal-echo.save.v3';
@@ -28,11 +27,12 @@ export function newState(seed=20261220){
     world: { opened: [], totems: [], cleared: [], bossDead: false, waypoints: [], seed },
     pity: { limited: 0, standard: 0, four: 0, guaranteed: false, total: 0 },
     quest: { index: 0, progress: {} },
-    chains: { 1: { index: 0, progress: {} }, 2: { index: 0, progress: {} } },
-    worlds: { 1: null, 2: null },
+    chains: { 1: { index: 0, progress: {} }, 2: { index: 0, progress: {} }, 3: { index: 0, progress: {} } },
+    worlds: { 1: null, 2: null, 3: null },
     stats: { kills: 0, chests: 0, wishes: 0, deaths: 0 },
     counters: { 1:{ kill:0, totem:0, chest:0, boss:0, talk:{} },
-                2:{ kill:0, totem:0, chest:0, boss:0, talk:{} } },
+                2:{ kill:0, totem:0, chest:0, boss:0, talk:{} },
+                3:{ kill:0, totem:0, chest:0, boss:0, talk:{} } },
     daily: { date:'', tasks:[] },
     ach: {},
     flags: { introSeen: false, created: false, bossHint: false },
@@ -54,15 +54,16 @@ export function load(){
   state.chains = Object.assign(base.chains, raw.chains || {});
   if(!state.chains[1] || typeof state.chains[1].index !== 'number') state.chains[1] = { index: state.quest.index||0, progress: state.quest.progress||{} };
   if(!state.chains[2]) state.chains[2] = { index:0, progress:{} };
+  if(!state.chains[3]) state.chains[3] = { index:0, progress:{} };
   state.worlds = Object.assign(base.worlds, raw.worlds || {});
-  state.chapter = raw.chapter === 2 ? 2 : 1;
+  state.chapter = [1,2,3].includes(raw.chapter) ? raw.chapter : 1;
   state.profile = Object.assign({ name:'回响者', gender:'f' }, raw.profile || {});
   if(!state.worlds[state.chapter]) state.worlds[state.chapter] = { opened:[], totems:[], bossDead:false };
   state.stats = Object.assign(base.stats, raw.stats || {});
   state.daily = Object.assign({ date:'', tasks:[] }, raw.daily || {});
   state.ach = Object.assign({}, raw.ach || {});
-  state.counters = Object.assign({ 1:{}, 2:{} }, raw.counters || {});
-  for(const ch of [1,2]){
+  state.counters = Object.assign({ 1:{}, 2:{}, 3:{} }, raw.counters || {});
+  for(const ch of [1,2,3]){
     const c = Object.assign({ kill:0, totem:0, chest:0, boss:0, talk:{} }, state.counters[ch] || {});
     if(typeof c.talk !== 'object' || c.talk === null) c.talk = {};
     state.counters[ch] = c;
@@ -153,7 +154,7 @@ export function chain(){
   if(!state.chains[state.chapter]) state.chains[state.chapter] = { index:0, progress:{} };
   return state.chains[state.chapter];
 }
-export const questList = () => state.chapter === 2 ? STORY2_QUESTS : STORY_QUESTS;
+export const questList = () => (CHAPTERS[state.chapter] || CHAPTERS[1]).quests;
 export const curQuest = () => questList()[chain().index] || null;
 export function ctrs(){
   const ch = state.chapter;

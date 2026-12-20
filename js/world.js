@@ -1,6 +1,7 @@
 // ── 地图：生成 / 渲染 / 交互点 ────────────────────────────────────
 import { MAP, CHEST_TABLE } from './data.js';
 import { mulberry32, clamp, randInt, dist } from './util.js';
+import { CHAPTERS } from './chapters.js';
 
 export const T = { WATER:0, SAND:1, GRASS:2, STONE:3, TREE:4, ROCK:5 };
 
@@ -8,6 +9,30 @@ export const THEMES = {
   meadow: { name:'风起之野', water:'#15335a', sand:'#d8c79b',
     grass:['#3c7448','#417c4d','#376b43','#45814f'], stone:['#5b6879','#647082','#556171'],
     tree:'#2f6b3f', tree2:'#3d8a50', fog:'rgba(10,22,36,.0)', waterHi:0.86 },
+  ember: { name:'熔风谷', water:'#3a2018', sand:'#8a6a4a',
+    grass:['#5a4030','#63482f','#4e3628','#6a4d34'], stone:['#5b4640','#66504a','#503c36'],
+    tree:'#4a3524', tree2:'#5c442c', fog:'rgba(60,20,10,.10)', waterHi:0.8 },
+  frost: { name:'霜鸣高原', water:'#20415c', sand:'#cdd8de',
+    grass:['#7d96a3','#879fab','#728a97','#93aab5'], stone:['#6d7f8c','#788997','#61727e'],
+    tree:'#5d7a72', tree2:'#6f8f86', fog:'rgba(190,225,240,.14)', waterHi:0.78 },
+  storm: { name:'雷泽', water:'#182a44', sand:'#7f7d92',
+    grass:['#3d4a5c','#455266','#364252','#4c5a70'], stone:['#4a4a63','#55556f','#40405a'],
+    tree:'#3b3f5c', tree2:'#4b4f6e', fog:'rgba(90,70,150,.10)', waterHi:0.82 },
+  verdant: { name:'藤海', water:'#1d4a3e', sand:'#9aa06a',
+    grass:['#2f6b45','#35744c','#2a5f3d','#3d8055'], stone:['#4f6152','#596b5a','#465748'],
+    tree:'#2a6238', tree2:'#357444', fog:'rgba(30,80,40,.10)', waterHi:0.8 },
+  sky: { name:'浮岩群岛', water:'#2a4a6e', sand:'#b8b2a0',
+    grass:['#5f7b63','#6a8670','#54705a','#748f79'], stone:['#7c8794','#87929f','#6f7a86'],
+    tree:'#4e6b56', tree2:'#5c7b63', fog:'rgba(200,220,255,.12)', waterHi:0.8 },
+  void: { name:'无光回廊', water:'#131322', sand:'#3a3a44',
+    grass:['#242430','#2b2b38','#1e1e29','#33333f'], stone:['#33333f','#3c3c4a','#2a2a35'],
+    tree:'#282836', tree2:'#333344', fog:'rgba(20,20,40,.16)', waterHi:0.84 },
+  aether: { name:'回响之环', water:'#3c5f7a', sand:'#d9cf9f',
+    grass:['#6f8f7a','#7a9a84','#647f6d','#87a690'], stone:['#8a97a6','#94a1b0','#7d8a98'],
+    tree:'#6a8f7d', tree2:'#7aa38f', fog:'rgba(255,235,180,.10)', waterHi:0.8 },
+  tide: { name:'墟海', water:'#123049', sand:'#a9a48c',
+    grass:['#3a5a52','#41645a','#365249','#4a6f63'], stone:['#4f5f6b','#596a76','#465563'],
+    tree:'#2f5a4c', tree2:'#3d7262', fog:'rgba(10,30,40,.08)', waterHi:0.78 },
   crag: { name:'苍岩台地', water:'#1d2a38', sand:'#bfae8c',
     grass:['#4a5a3c','#525f42','#445338','#5b6a47'], stone:['#6d6f78','#787a84','#61636c'],
     tree:'#3d4a34', tree2:'#4c5a3f', fog:'rgba(30,20,10,.06)', waterHi:0.9 },
@@ -22,12 +47,12 @@ const COLORS = {
   [T.ROCK] :['#6c7889','#76828f'],
 };
 
-export const CHAPTER_MAP = {
-  1: { theme:'meadow', seed: MAP.seedDefault, name:'风起之野', boss:'深渊之眼',
-       npcs:[ { npc:'lan', name:'岚', dx:2, dy:-1 } ] },
-  2: { theme:'crag', seed: 778899, name:'苍岩台地', boss:'磐骸',
-       npcs:[ { npc:'cen', name:'岑', dx:2, dy:-1 }, { npc:'jin', name:'烬', dx:-3, dy:1 }, { npc:'hui', name:'洄', dx:0, dy:3 } ] },
-};
+export const CHAPTER_MAP = Object.fromEntries(Object.entries(CHAPTERS).map(([id, c]) => {
+  const npcList = Object.entries(c.npcs || {}).slice(0, 3).map(([nid, n], i) => ({
+    npc: nid, name: n.name, dx: [2, -3, 0][i] ?? 0, dy: [-1, 1, 3][i] ?? 0,
+  }));
+  return [id, { theme: c.theme, seed: c.seed, name: c.name, boss: c.boss.name, npcs: npcList }];
+}));
 
 export class World {
   constructor(seed = MAP.seedDefault, theme = 'meadow', chapter = 1){
@@ -76,7 +101,7 @@ export class World {
       let e = n1(x,y)*0.62 + n2(x,y)*0.38;
       e = e*0.75 + radial*0.62 - 0.16;
       let t;
-      const wLine = this.theme === 'crag' ? 0.22 : 0.26;
+      const wLine = this.theme === 'crag' ? 0.22 : this.theme === 'tide' ? 0.34 : 0.26;
       if(e < wLine) t = T.WATER;
       else if(e < wLine + 0.08) t = T.SAND;
       else if(e < 0.60) t = T.GRASS;
@@ -314,7 +339,9 @@ export class World {
     const g = c.getContext('2d');
     const s = size / this.w;
     const base = { [T.WATER]:'#12304f', [T.SAND]:'#8f8059', [T.GRASS]:'#315d3b', [T.STONE]:'#4a5665', [T.TREE]:'#24472e', [T.ROCK]:'#5b6675' };
-    const mini = this.theme === 'crag'
+    const mini = this.theme === 'tide'
+      ? { [T.WATER]:'#0e2438', [T.SAND]:'#77816f', [T.GRASS]:'#2c4a44', [T.STONE]:'#3c4b57', [T.TREE]:'#234238', [T.ROCK]:'#4a5a66' }
+      : this.theme === 'crag'
       ? { [T.WATER]:'#16222e', [T.SAND]:'#7d6f52', [T.GRASS]:'#3b4a33', [T.STONE]:'#52555e', [T.TREE]:'#2b3327', [T.ROCK]:'#63656d' }
       : base;
     for(let y=0;y<this.h;y++) for(let x=0;x<this.w;x++){

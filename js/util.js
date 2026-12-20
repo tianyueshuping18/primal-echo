@@ -36,5 +36,6 @@ export const store = {
   del(k){ try{ localStorage.removeItem(k); }catch(e){} },
 };
 
-export const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+export const isTouch = (typeof matchMedia !== 'undefined' ? matchMedia('(pointer:coarse)').matches : false)
+  || (typeof window !== 'undefined' && 'ontouchstart' in window);
 export function fmtTime(s){ const m=Math.floor(s/60), ss=Math.floor(s%60); return m+':'+String(ss).padStart(2,'0'); }

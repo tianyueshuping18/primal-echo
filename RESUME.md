@@ -38,6 +38,12 @@
 4. 每 3 轮做一次「验收复跑」：两套测试 + 线上 curl 全部资源 200 + 手机竖屏/横屏布局静态检查。
 5. 引擎不关就一直做，直到用户叫停或验收矩阵全绿。
 
+## v1.8 新增
+- 十章主线：js/chapters.js 统一章节表（1–3 章沿用原 story.js/story2.js/story3.js，4–10 章在本文件）
+- 每章独立地貌主题（meadow/crag/tide/ember/frost/storm/verdant/sky/void/aether）、首领名称与元素
+- 任务链、对话、NPC 全部由章节表驱动；地图面板可在已完成的章节之间往返
+- 新验收 test/campaign.mjs：模拟玩家从建号打到第十章，60 幕全绿
+
 ## v1.5 新增
 - 3D 模式（Three.js）：第三人称相机、地形/水面/树林、角色-敌人-Boss 3D 化、特效环、WebGL 失败自动回退
 - 3D 交互：DOM 交互提示、受击红闪、宝箱/方碑/Boss 变化即时刷新场景

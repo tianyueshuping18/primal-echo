@@ -70,10 +70,17 @@ export class Combat {
     return e;
   }
 
-  spawnBoss(at){
+  spawnBoss(at, cfg = null){
     const cx = (at.tx + 0.5) * this.world.ts, cy = (at.ty + 0.5) * this.world.ts;
     const b = this.spawnEnemy('boss', cx, cy);
-    if(b){ b.pattern = 0; b.patternT = 1.4; b.charging = 0; }
+    if(b){
+      b.pattern = 0; b.patternT = 1.4; b.charging = 0;
+      if(cfg){
+        if(cfg.name) b.name = cfg.name;
+        if(cfg.elem) b.elem = cfg.elem;
+        if(ELEMENTS[cfg.elem]) b.color = ELEMENTS[cfg.elem].color;
+      }
+    }
     return b;
   }
 

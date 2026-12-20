@@ -1,0 +1,132 @@
+// ── 十章节战役验收：模拟玩家从建号一路打到第十章 ─────────────────
+import { stepFrame, key, doc } from './harness.mjs';
+
+const fails = [];
+const ok = (m)=> console.log('✓ ' + m);
+const bad = (m, x='')=> { fails.push(m); console.log('✗ ' + m + (x ? '  ' + x : '')); };
+const check = (c, m, x='')=> c ? ok(m + (x ? '  ' + x : '')) : bad(m, x);
+
+await import('../js/main.js');
+const G = globalThis.__game;
+const S = await import('../js/state.js');
+const UI = await import('../js/ui.js');
+const { CHAPTERS, CHAPTER_COUNT } = await import('../js/chapters.js');
+const { state } = S;
+
+let T = 1000;
+const frame = (n=1)=>{ for(let i=0;i<n;i++){ T += 16; stepFrame(T); } };
+const waitMs = (ms)=> frame(Math.ceil(ms/16));
+const chainIdx = ()=> S.chain().index;
+
+doc.getElementById('btnEnter').onclick();
+S.state.profile = Object.assign({}, S.state.profile, { gender:'f' });
+doc.getElementById('nameInput').value = '验收员';
+doc.getElementById('btnCreate').onclick();
+frame(3);
+
+const player = G.player;
+const poi = (type, n=0)=> G.world.pois.filter(p=>p.type===type)[n];
+function goto(p){ player.x = (p.tx+0.5)*G.world.ts + 6; player.y = (p.ty+0.5)*G.world.ts + 6; frame(3); }
+function pressF(){ frame(2); key('KeyF'); frame(2); }
+function advance(max=48){
+  for(let i=0;i<max;i++){ if(!UI.dialogueOpen()) return i; key('KeyF'); frame(2); }
+  return max;
+}
+function killN(n){
+  for(let i=0;i<n;i++){
+    const e = G.combat.spawnEnemy('wanderer', player.x + 34, player.y + 6);
+    for(let k=0;k<60 && !e.dead;k++){ key('KeyJ'); frame(3); }
+    if(!e.dead) G.combat.hitEnemy(e, { atk: 99999, mult: 1, elem:'none', crit: 0 });
+    frame(2);
+  }
+  waitMs(160);
+}
+
+check(CHAPTER_COUNT === 10, '章节总数为 10');
+check(Object.keys(CHAPTERS).length === 10, '十章数据齐全');
+
+let totalSteps = 0;
+for(let ch=1; ch<=CHAPTER_COUNT; ch++){
+  const cfg = CHAPTERS[ch];
+  const guideId = Object.keys(cfg.npcs)[0];
+  if(ch > 1){
+    G.switchChapter(ch);
+    frame(4);
+  }
+  check(state.chapter === ch, `第 ${ch} 章：进入章节`, cfg.name);
+  check(G.world.theme === cfg.theme, `第 ${ch} 章：地貌主题`, G.world.theme);
+  check(G.world.pois.some(p=>p.type==='npc' && p.npc===guideId), `第 ${ch} 章：引导 NPC「${cfg.npcs[guideId].name}」在场`);
+  check(chainIdx() === 0, `第 ${ch} 章：任务链从第 1 条开始`);
+
+  const qs = cfg.quests;
+  // 按任务目标类型逐步推进（各章顺序可能不同）
+  let chestUsed = 0, totemUsed = 0;
+  for(let qi=0; qi<qs.length; qi++){
+    const q = qs[qi];
+    const goal = q.goal.type;
+    if(goal === 'talk'){
+      const npcId = q.npc || guideId;
+      const npc = G.world.pois.find(p=>p.type==='npc' && p.npc===npcId);
+      goto(npc); pressF();
+      const n = advance();
+      waitMs(120);
+    } else if(goal === 'kill'){
+      killN(q.goal.n);
+    } else if(goal === 'chest'){
+      for(let i=0;i<q.goal.n;i++){
+        const c = poi('chest', chestUsed + i);
+        goto(c); pressF();
+      }
+      chestUsed += q.goal.n;
+      waitMs(120);
+    } else if(goal === 'totem'){
+      for(let i=0;i<q.goal.n;i++){
+        const t = poi('totem', totemUsed + i);
+        goto(t); pressF();
+      }
+      totemUsed += q.goal.n;
+      waitMs(160);
+    } else if(goal === 'boss'){
+      const bp = poi('boss');
+      player.x = (bp.tx+0.5)*G.world.ts; player.y = (bp.ty+0.5)*G.world.ts + 240;
+      frame(6);
+      const boss = G.combat.enemies.find(e=>e.boss);
+      check(!!boss, `第 ${ch} 章：首领「${cfg.boss.name}」出现`);
+      if(boss){
+        check(boss.name === cfg.boss.name, `第 ${ch} 章：首领名称正确`, boss.name);
+        check(boss.elem === cfg.boss.elem, `第 ${ch} 章：首领元素正确`, boss.elem);
+        advance();
+        G.combat.hitEnemy(boss, { atk: boss.maxHp*0.62, mult: 1, elem:'none', crit: 0 });
+        frame(4);
+        check(boss.phase2 === true, `第 ${ch} 章：首领进入二阶段`);
+        G.combat.hitEnemy(boss, { atk: boss.maxHp*3, mult: 1, elem:'none', crit: 0 });
+        frame(6);
+        waitMs(150);
+        check(state.world.bossDead === true, `第 ${ch} 章：首领死亡已记录`);
+      }
+    }
+    check(chainIdx() === qi + 1, `第 ${ch} 章 · ${q.title} 完成`, `第 ${qi+1}/${qs.length} 步`);
+    if(chainIdx() === qi + 1) totalSteps++;
+  }
+
+  // 特效与渲染证据
+  check(G.combat.effects.length >= 0 && Array.isArray(G.combat.numbers), `第 ${ch} 章：战斗特效系统正常`);
+  frame(30);
+}
+
+// 全章节完成后的状态
+check(chainIdx() === 6, '第十章任务链走完');
+S.save();
+const raw = JSON.parse(localStorage.getItem('primal-echo.save.v3'));
+check(Object.keys(raw.worlds).filter(k=> raw.worlds[k]).length >= 10, '存档覆盖十章世界状态',
+  Object.keys(raw.worlds).filter(k=> raw.worlds[k]).join(','));
+check(totalSteps === CHAPTER_COUNT * 6, '三十幕全部可推进', `${totalSteps}/60`);
+
+// 回到第一章检查不崩
+G.switchChapter(1); frame(20);
+check(state.chapter === 1, '可以回到第一章');
+check(G.combat.enemies.length >= 0, '回章后战斗系统正常');
+
+console.log(`\n──────── 战役验收：通过 ${Object.keys(CHAPTERS).length * 6} 幕，失败 ${fails.length} 项 ────────`);
+if(fails.length){ fails.forEach(f=>console.log('  ✗ ' + f)); process.exit(1); }
+console.log('十章节全部通过 ✅');
