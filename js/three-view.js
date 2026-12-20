@@ -641,7 +641,18 @@ export class ThreeView {
     this.scene.fog.color.copy(this.scene.background);
   }
 
+  adaptQuality(dt){
+    this._fps = (this._fps || 60) * 0.94 + (1 / Math.max(dt, 0.001)) * 0.06;
+    this._qT = (this._qT || 0) + dt;
+    if(this._qT < 5) return;
+    this._qT = 0;
+    const cur = this.renderer.getPixelRatio();
+    if(this._fps < 32 && cur > 1.01){ this.renderer.setPixelRatio(1); this._qStep = 2; }
+    else if(this._fps < 46 && cur > 1.4){ this.renderer.setPixelRatio(Math.max(1, cur - 0.4)); this._qStep = 1; }
+  }
+
   render(dt, { player, combat, camYaw, camPitch, moving, def }){
+    this.adaptQuality(dt);
     this._shield = combat.playerShield || 0;
     const energyFrac = (combat.energy?.[def?.id] || 0) / (def?.burst?.cost || 60);
     if(this.elemRing){

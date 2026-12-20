@@ -57,6 +57,9 @@ try{
   await page.type('#nameInput', '验收员');
   await page.click('#btnCreate');
   await sleep(1200);
+  // 首次进入的手势说明会挡住拖拽，先关掉
+  await page.evaluate(()=>{ const b = document.getElementById('tipsOk'); if(b) b.click(); });
+  await sleep(300);
   await page.screenshot({ path: OUT + '/01-game.png' });
 
   // 画布是否真的画了东西（取样像素方差）
@@ -172,6 +175,7 @@ try{
   await sleep(500);
   await pp.click('#btnCreate').catch(()=>{});
   await sleep(900);
+  await pp.screenshot({ path: OUT + '/07-portrait-tips.png' });
   const overlap = await pp.evaluate(()=>{
     const a = document.getElementById('partyBar').getBoundingClientRect();
     const b = document.getElementById('actions').getBoundingClientRect();
