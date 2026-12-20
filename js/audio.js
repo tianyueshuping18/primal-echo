@@ -64,6 +64,41 @@ const ELEM_TONE = {
   none:{ f: 260, type:'triangle', slide: 60, noise: 1400 },
 };
 
+// ── 环境垫底音（分章）─────────────────────────────
+let ambient = null;
+const AMBIENT_ROOTS = {
+  meadow: 174.6, crag: 146.8, tide: 130.8, ember: 110.0, frost: 196.0,
+  storm: 138.6, verdant: 164.8, sky: 174.6, void: 98.0, aether: 220.0,
+};
+export function setAmbient(theme, on=true){
+  const a = ctx(); if(!a){ return; }
+  if(ambient){ try{ ambient.forEach(o=>o.stop()); }catch(e){} ambient = null; }
+  if(!on || !enabled) return;
+  const root = AMBIENT_ROOTS[theme] || 174.6;
+  const g = a.createGain();
+  g.gain.value = 0.0;
+  g.connect(master);
+  g.gain.linearRampToValueAtTime(0.045, a.currentTime + 4);
+  const oscs = [];
+  [1, 1.5, 2.0].forEach((mul, i)=>{
+    const o = a.createOscillator();
+    o.type = i === 0 ? 'sine' : 'triangle';
+    o.frequency.value = root * mul;
+    const og = a.createGain();
+    og.gain.value = i === 0 ? 0.6 : 0.22;
+    o.connect(og); og.connect(g);
+    o.start();
+    oscs.push(o);
+  });
+  // 缓慢的呼吸感
+  const lfo = a.createOscillator(); lfo.frequency.value = 0.07;
+  const lg = a.createGain(); lg.gain.value = 0.02;
+  lfo.connect(lg); lg.connect(g.gain); lfo.start();
+  oscs.push(lfo);
+  ambient = oscs;
+}
+export function stopAmbient(){ setAmbient('', false); }
+
 export const sfx = {
   hit(elem='none', crit=false){
     const t = ELEM_TONE[elem] || ELEM_TONE.none;

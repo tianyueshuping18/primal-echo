@@ -3,7 +3,7 @@ import { World, T, CHAPTER_MAP } from './world.js';
 import { Combat } from './combat.js';
 import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE } from './data.js';
 import { CHAPTERS } from './chapters.js';
-import { sfx, unlockAudio } from './audio.js';
+import { sfx, unlockAudio, setAmbient } from './audio.js';
 import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant,
          hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync,
          resonance, resonanceBonus } from './state.js';
@@ -195,6 +195,7 @@ function switchChapter(n){
   state.flags = state.flags || {};
   save();
   buildWorld(n, false);
+  try{ setAmbient(world.theme); }catch(e){}
   if(mode3d && ThreeViewClass && view3d){
     try{
       view3d.dispose();
@@ -1114,6 +1115,7 @@ function showCreate(){
 
 document.getElementById('btnEnter').onclick = ()=>{
   unlockAudio(); sfx.chest();
+  try{ setAmbient((world && world.theme) || 'meadow'); }catch(e){}
   if(!state.flags?.created){ title.classList.add('hidden'); showCreate(); return; }
   startGame();
 };
