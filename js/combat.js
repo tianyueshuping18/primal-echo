@@ -106,7 +106,10 @@ export class Combat {
         if(ELEMENTS[cfg.elem]) b.color = ELEMENTS[cfg.elem].color;
         const ch = chapterOverride || this.world.chapter || 1;
         const hpMul = 1 + 0.38 * (ch - 1), atkMul = 1 + 0.26 * (ch - 1);
-        b.maxHp = Math.round(b.maxHp * hpMul); b.hp = b.maxHp;
+        // 低等级时首领血量按队伍等级折算，避免 1 级打两万血的木桩
+        const lvl = this.teamLevel();
+        const lowLv = Math.min(1, 0.5 + 0.025 * lvl);
+        b.maxHp = Math.round(b.maxHp * hpMul * lowLv); b.hp = b.maxHp;
         b.atk = Math.round(b.atk * atkMul);
       }
     }
@@ -809,7 +812,14 @@ export class Combat {
       this.reviveUsed = true;
       state.materials.revive--;
       for(const cid of Object.keys(state.chars)) if(state.chars[cid].owned) setHp(cid, 0.5);
-      this.enemies.length = 0; this.projectiles.length = 0; this.hazards = [];
+      this.projectiles.length = 0; this.hazards = [];
+      this.invuln = Math.max(this.invuln, 2.2);
+      // 敌人不清空：首领战继续，只把杂兵推开一点
+      for(const e of this.enemies){
+        if(e.boss) continue;
+        const ang = Math.atan2(e.y - (this.playerRef?.y ?? e.y), e.x - (this.playerRef?.x ?? e.x));
+        e.x += Math.cos(ang) * 90; e.y += Math.sin(ang) * 90; e.stunT = 1.2;
+      }
       toast('自动使用复苏料理，全队复活', 2800);
       this.onPartyWipe?.();
       save();

@@ -23,13 +23,14 @@ const player = G.player;
 const cid = S.state.party[0];
 const maxHp = S.statsOf(cid).hp;
 
-function fight(seconds, { useSkill=true, useHeavy=false, target=null } = {}){
+function fight(seconds, { useSkill=true, useHeavy=false, target=null, healAt=0 } = {}){
   const frames = Math.round(seconds / 0.016);
   for(let i=0;i<frames;i++){
     if(i % 24 === 0) key('KeyJ');
     if(useSkill && i % 150 === 0) key('KeyK');
     if(useHeavy && i % 90 === 0) key('KeyH');
     if(i % 150 === 0) key('Space');
+    if(healAt && i % 60 === 0 && S.hpOf(S.activeId()) < healAt && (S.state.materials.healFood || 0) > 0) S.useHealFood();
     frame(1);
     if(target && target.dead) return i * 0.016;
     if(!target && !G.combat.enemies.some(e=>!e.dead && !e.prop)) return i * 0.016;
@@ -55,6 +56,7 @@ check(hpLeft > 0.25, '三怪：15 秒内不被打死', '剩余 ' + Math.round(hp
 G.combat.reset(); frame(4);
 S.setHp(cid, 1);
 const bp = G.world.pois.find(p=>p.type==='boss');
+S.state.materials.healFood = 20; S.state.materials.revive = 5;   // 给 bot 备足补给，测的是战斗时长而非资源管理
 const boss = G.combat.spawnBoss(bp, { name:'测试首领', elem:'electro' });
 player.x = boss.x - 60; player.y = boss.y + 10;
 G.combat.energy[cid] = 120;
@@ -64,7 +66,13 @@ fight(20, { useSkill:true, useHeavy:true });
 const dealt = 1 - boss.hp / hp0;
 check(dealt > 0.03, '首领：20 秒能打掉至少 3% 血量', (dealt*100).toFixed(1) + '%');
 
-// 4) 治疗与料理确实能救命
+// 4) 完整首领战时长（目标 60–200 秒）
+const firstPhase = 20;
+const tBoss = firstPhase + fight(240, { target: boss, useSkill:true, useHeavy:true, healAt: 0.55 });
+check(boss.dead, '首领：最终被击败', '总时长 ' + tBoss.toFixed(0) + 's');
+check(tBoss >= 25 && tBoss <= 220, '首领：整场时长在 25–220 秒区间', tBoss.toFixed(0) + 's');
+
+// 5) 治疗与料理确实能救命
 S.setHp(cid, 0.05);
 S.state.materials.healFood = 1;
 S.useHealFood();
