@@ -108,7 +108,10 @@ export class Combat {
       if(rx.swirl){ this.swirl(e, e.aura, atk); }
       if(rx.crystal){ this.crystal(e); }
       if(rx.bloom){ this.explode(e.x, e.y, 58, 'dendro', atk*0.8, 0.8); }
-      if(label){ this.pushNumber(e.x, e.y - e.r - 12, label, color, false, 0.85); sfx.reaction(label); }
+      if(label){
+        this.pushNumber(e.x, e.y - e.r - 12, label, color, false, 0.85); sfx.reaction(label);
+        state.stats.reactions = (state.stats.reactions || 0) + 1;
+      }
       this.shake = Math.max(this.shake, 3.4);
       e.aura = null; e.auraT = 0;
     } else if(elem !== 'none' && elem !== 'anemo' && elem !== 'geo'){
@@ -205,6 +208,7 @@ export class Combat {
   normalAttack(player){
     const id = activeId(), def = CHAR_BY_ID[id], st = statsOf(id);
     this.comboT = 1.15;
+    this.attackAt = performance.now();
     this.combo = (this.combo % 3) + 1;
     const finisher = this.combo === 3;
     const ranged = def.weapon === '弓' || def.weapon === '法器';

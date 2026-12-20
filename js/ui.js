@@ -157,7 +157,7 @@ export function openPanel(name, arg){
   root.innerHTML = ''; root.appendChild(wrap);
   const B = {
     party: panelParty, wish: panelWish, bag: panelBag, map: panelMap, menu: panelMenu, char: panelChar,
-    daily: panelDaily, ach: panelAch, trial: panelTrial,
+    daily: panelDaily, ach: panelAch, trial: panelTrial, guide: panelGuide,
   }[name];
   if(B) B(panel, arg);
   panel.querySelectorAll('[data-close]').forEach(b=> b.onclick = closePanel);
@@ -276,6 +276,7 @@ function panelWishRefresh(panel, body){
 let wishing = false;
 function doWish(bannerId, n, panel){
   if(wishing) return;
+  state.flags.tut = state.flags.tut || {}; state.flags.tut.gacha = true;
   wishing = true;
   const finishWish = ()=>{ wishing = false; };
   const sus = el('div','wishsus','<div style="text-align:center"><div class="star"></div><div class="txt">祈 愿 中</div></div>');
@@ -454,6 +455,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnAch" style="padding:6px 12px;font-size:12px">成就</button>
         <button class="btn ghost" id="btnMode" style="padding:6px 12px;font-size:12px">切换 2D / 3D</button>
         <button class="btn ghost" id="btnTrial" style="padding:6px 12px;font-size:12px">深渊回廊</button>
+        <button class="btn ghost" id="btnGuide" style="padding:6px 12px;font-size:12px">新手引导</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -479,6 +481,8 @@ function panelMenu(panel){
       sfx.ui();
     };
   }
+  const gb = panel.querySelector('#btnGuide');
+  if(gb) gb.onclick = ()=> openPanel('guide');
   const tb = panel.querySelector('#btnTrial');
   if(tb) tb.onclick = ()=> openPanel('trial');
   const mb = panel.querySelector('#btnMode');
@@ -738,4 +742,34 @@ function panelTrial(panel){
   back.onclick = ()=> openPanel('menu');
   row.append(b, back);
   panel.appendChild(row);
+}
+
+
+// ── 新手引导清单 ─────────────────────────────────
+function panelGuide(panel){
+  panel.innerHTML = '';
+  const t = state.flags.tut || {};
+  const items = [
+    ['move',  '用 WASD / 摇杆移动'],
+    ['attack','普通攻击（J / 点击画面）'],
+    ['skill', '元素战技（K / E）'],
+    ['burst', '元素爆发（L / Q，能量满时）'],
+    ['talk',  '和 NPC 对话（F）'],
+    ['gacha', '祈愿一次（G）'],
+    ['totem', '点亮一座方碑'],
+    ['chest', '打开一个宝箱'],
+  ];
+  const done = items.filter(([k])=> t[k]).length;
+  head(panel, '新手引导', `${done}/${items.length} 已掌握`);
+  const grid = el('div','grid'); grid.style.gap='8px';
+  for(const [k, label] of items){
+    const row = el('div','card');
+    row.innerHTML = `<div class="row spread"><span>${t[k] ? '✓' : '○'} ${label}</span>
+      <span class="tag">${t[k] ? '已掌握' : '待尝试'}</span></div>`;
+    grid.appendChild(row);
+  }
+  panel.appendChild(grid);
+  const tip = el('div','mini','提示：拖动画面可以转视角；移动时视角会自动回到背后。');
+  tip.style.cssText = 'margin-top:10px;color:#c8d8ee';
+  panel.appendChild(tip);
 }

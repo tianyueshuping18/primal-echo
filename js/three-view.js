@@ -528,6 +528,11 @@ export class ThreeView {
   }
 
   render(dt, { player, combat, camYaw, moving, def }){
+    if(combat.attackAt && this.weaponMesh){
+      const k = Math.max(0, 1 - (performance.now() - combat.attackAt) / 240);
+      this.weaponMesh.rotation.z = -0.3 - k * 1.5;
+      this.weaponMesh.rotation.x = k * 0.6;
+    }
     const t = performance.now()/1000;
     this.animateEnvironment(t);
     this.setCharacter(def);

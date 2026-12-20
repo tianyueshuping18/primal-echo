@@ -320,11 +320,16 @@ canvas.addEventListener('pointerdown', e=>{
   player.face = Math.atan2(e.clientY - H/2, e.clientX - W/2);
 });
 
+function markTut(key){
+  if(!state.flags.tut) state.flags.tut = {};
+  if(!state.flags.tut[key]){ state.flags.tut[key] = true; save(); }
+}
 function doAttack(){
   if(player.atkCd > 0) return;
   const def = activeDef();
   player.atkCd = def.weapon === '弓' || def.weapon === '法器' ? 0.5 : 0.4;
   combat.normalAttack(player);
+  markTut('attack');
 }
 function doDodge(){
   if(player.stamina < 16) return;
@@ -335,8 +340,8 @@ function doDodge(){
   combat.invuln = Math.max(combat.invuln, 0.28);
   sfx.step();
 }
-function doSkill(){ if(combat.useSkill(player)) updateHUD(); }
-function doBurst(){ if(combat.useBurst(player)) updateHUD(); }
+function doSkill(){ if(combat.useSkill(player)){ markTut('skill'); updateHUD(); } }
+function doBurst(){ if(combat.useBurst(player)){ markTut('burst'); updateHUD(); } }
 
 // ── 互动 ─────────────────────────────────────────
 function nearestPoi(){
@@ -387,6 +392,7 @@ function talkTo(p){
   }
   if(!lines) return;
   showDialogue(lines, ()=>{
+    markTut('talk');
     const r = noteProgress('talk', 1, p.npc);
     if(r?.done) toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3000);
     updateHUD(); persist();
@@ -411,6 +417,7 @@ function interact(){
     sfx.chest();
     const r = noteProgress('chest');
     if(r?.done) setTimeout(()=>toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3000), 900);
+    markTut('chest');
     view3d?.refreshPois?.();
     persist(); updateHUD();
   } else if(p.type === 'totem'){
@@ -420,6 +427,7 @@ function interact(){
     toast('元素方碑亮起　💎30 🪙150');
     combat.ring((p.tx+0.5)*world.ts, (p.ty+0.5)*world.ts, 90, '#ffe6a8', 0.8);
     sfx.skill('geo');
+    markTut('totem');
     const r = noteProgress('totem');
     if(r?.done) setTimeout(()=>toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3000), 900);
     const all = world.pois.filter(x=>x.type==='totem');
@@ -459,6 +467,7 @@ function update(dt, t){
   if(stickState.active){ mx += stickState.dx/46; my += stickState.dy/46; }
   const m = Math.hypot(mx,my);
   player.moving = m > 0.12;
+  if(player.moving) markTut('move');
   if(player.moving){
     // 屏幕输入按相机方位旋转到世界方向
     const a = -camYaw, ca = Math.cos(a), sa = Math.sin(a);

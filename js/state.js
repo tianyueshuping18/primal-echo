@@ -29,14 +29,14 @@ export function newState(seed=20261220){
     quest: { index: 0, progress: {} },
     chains: { 1: { index: 0, progress: {} }, 2: { index: 0, progress: {} }, 3: { index: 0, progress: {} } },
     worlds: { 1: null, 2: null, 3: null },
-    stats: { kills: 0, chests: 0, wishes: 0, deaths: 0 },
+    stats: { kills: 0, chests: 0, wishes: 0, deaths: 0, reactions: 0 },
     counters: { 1:{ kill:0, totem:0, chest:0, boss:0, talk:{} },
                 2:{ kill:0, totem:0, chest:0, boss:0, talk:{} },
                 3:{ kill:0, totem:0, chest:0, boss:0, talk:{} } },
     daily: { date:'', tasks:[] },
     ach: {},
     trial: { best: 0, runs: 0 },
-    flags: { introSeen: false, created: false, bossHint: false },
+    flags: { introSeen: false, created: false, bossHint: false, tut: {} },
   };
 }
 
@@ -243,6 +243,9 @@ const DAILY_POOL = [
   { id:'dt', type:'totem', need:1,  text:'与 1 座方碑共鸣',    reward:{ primogems:50, mora:400, books:1 } },
   { id:'db', type:'boss',  need:1,  text:'击败 1 名首领',      reward:{ primogems:120, mora:1200, books:2 } },
   { id:'dtalk', type:'talk', need:2, text:'与营地的人聊 2 次', reward:{ primogems:40, mora:300, books:1 } },
+  { id:'dk2',   type:'kill',  need:10, text:'清剿 10 名敌人',     reward:{ primogems:90, mora:900, books:2 } },
+  { id:'dc2',   type:'chest', need:3,  text:'开启 3 个宝箱',      reward:{ primogems:70, mora:700, books:1 } },
+  { id:'dt2',   type:'totem', need:3,  text:'点亮 3 座方碑',      reward:{ primogems:90, mora:800, books:2 } },
 ];
 export function todayKey(){ const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
 export function refreshDaily(){
@@ -282,6 +285,16 @@ export const ACHIEVEMENTS = [
   { id:'wish90',      name:'保底的胜利', desc:'累计祈愿 90 次', test:()=> state.stats.wishes >= 90 },
   { id:'lv40',        name:'渐入佳境', desc:'任意角色达到 40 级', test:()=> Object.values(state.chars).some(c=> c.owned && c.level >= 40) },
   { id:'five',        name:'一线生机', desc:'任意角色达到 5 命', test:()=> Object.values(state.chars).some(c=> c.owned && c.cons >= 5) },
+  { id:'react10',     name:'化学反应', desc:'累计触发 10 次元素反应', test:()=> (state.stats.reactions||0) >= 10 },
+  { id:'react100',    name:'元素学者', desc:'累计触发 100 次元素反应', test:()=> (state.stats.reactions||0) >= 100 },
+  { id:'slayer100',   name:'荒原噩梦', desc:'累计击败 100 名敌人', test:()=> state.stats.kills >= 100 },
+  { id:'chest25',     name:'箱中自有', desc:'累计开启 25 个宝箱', test:()=> state.stats.chests >= 25 },
+  { id:'trial5',      name:'回廊常客', desc:'深渊回廊到达第 5 波', test:()=> (state.trial?.best||0) >= 5 },
+  { id:'ch5',         name:'半程', desc:'完成前五章主线', test:()=> [1,2,3,4,5].every(c=> (state.chains[c]?.index||0) >= 6) },
+  { id:'ch10',        name:'三十幕', desc:'完成全部十章主线', test:()=> [1,2,3,4,5,6,7,8,9,10].every(c=> (state.chains[c]?.index||0) >= 6) },
+  { id:'lv60',        name:'炉火纯青', desc:'任意角色达到 60 级', test:()=> Object.values(state.chars).some(c=> c.owned && c.level >= 60) },
+  { id:'rich',        name:'摩拉堆山', desc:'摩拉累计超过 20000', test:()=> state.mora >= 20000 },
+  { id:'team4',       name:'满编', desc:'四名角色全部上阵', test:()=> state.party.filter(Boolean).length === 4 },
 ];
 export function checkAchievements(){
   const got = [];
