@@ -193,6 +193,11 @@ function boot(){
   combat.onPhase2 = (b)=> cinematic('第 二 阶 段', (b?.name || '首领') + ' · 形态变化');
   game.state = state;            // 方便控制台调试 / 自动化验收
   game.getCam = ()=> ({ yaw: camYaw, pitch: camPitch, zoom: camZoom });
+  game.get3dInfo = ()=> ({
+    wanted: wantedMode(), active: mode3d, healthy: view3d ? view3d.isHealthy() : null,
+    hasWebGL: (()=>{ try{ const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }catch(e){ return false; } })(),
+    error: window.__dsh3dError || null,
+  });
   game.firstFrameAt = null;
   game.save = save;
   window.__game = game;

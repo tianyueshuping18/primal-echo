@@ -440,7 +440,7 @@ function panelMap(panel){
 function panelMenu(panel){
   const mins = Math.floor((state.stats.playtime || 0) / 60);
   const ngTxt = state.ng ? `　·　${state.ng + 1} 周目` : '';
-  head(panel, '设置', `原初回响 · v6.6　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name}${ngTxt} · 游玩 ${mins} 分钟`);
+  head(panel, '设置', `原初回响 · v8.5　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name}${ngTxt} · 游玩 ${mins} 分钟`);
   const box = el('div','grid');
   box.innerHTML = `
     <div class="card">
@@ -488,6 +488,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnCache" style="padding:6px 12px;font-size:12px">离线缓存：—</button>
         <button class="btn ghost" id="btnFont" style="padding:6px 12px;font-size:12px">字号：中</button>
         <button class="btn ghost" id="btnContrast" style="padding:6px 12px;font-size:12px">高对比：关</button>
+        <button class="btn ghost" id="btn3dInfo" style="padding:6px 12px;font-size:12px">3D 状态：—</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -511,6 +512,15 @@ function panelMenu(panel){
       setVolume(next);
       vb.textContent = '音量：' + Math.round(next/0.28*100) + '%';
       sfx.ui();
+    };
+  }
+  const d3 = panel.querySelector('#btn3dInfo');
+  if(d3 && G?.get3dInfo){
+    const info = G.get3dInfo();
+    d3.textContent = '3D 状态：' + (info.active ? '运行中' : info.hasWebGL ? (info.wanted === '3d' ? '待启用' : '可启用') : '设备不支持');
+    d3.onclick = ()=>{
+      const i2 = G.get3dInfo();
+      toast(`3D：want=${i2.wanted} active=${i2.active} webgl=${i2.hasWebGL}${i2.error ? ' err=' + i2.error : ''}`, 3600);
     };
   }
   const hcBtn = panel.querySelector('#btnContrast');
