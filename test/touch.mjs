@@ -72,6 +72,21 @@ try{
   const afterStop = await page.evaluate(()=> Math.round(window.__game.player.x));
   check(Math.abs(afterStop - stopAt) <= 3, '摇杆：松手立刻停住', `${stopAt} → ${afterStop}`);
 
+  // 拖出半径外 = 疾跑：同样时长应走更远
+  const base2 = await page.evaluate(()=>{
+    const st = document.getElementById('stick');
+    const r = st.getBoundingClientRect();
+    return { x: Math.round(r.left + r.width/2), y: Math.round(r.top + r.height/2) };
+  });
+  const q0 = await page.evaluate(()=> Math.round(window.__game.player.x));
+  await touch('touchStart', [{ x: base2.x, y: base2.y, id: 5 }]);
+  await touch('touchMove', [{ x: base2.x + 110, y: base2.y, id: 5 }]);
+  await sleep(1000);
+  await touch('touchEnd', []);
+  await sleep(120);
+  const q1 = await page.evaluate(()=> Math.round(window.__game.player.x));
+  check(q1 - q0 > 190, '摇杆：拖出半径触发疾跑（1 秒 >190px）', `${q0} → ${q1}（${q1-q0}px）`);
+
   // 右侧拖动：转视角
   const cam0 = await page.evaluate(()=> window.__game.getCam().yaw);
   await touch('touchStart', [{ x: 620, y: 220, id: 2 }]);

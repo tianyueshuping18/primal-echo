@@ -171,6 +171,9 @@ function boot(){
   const game = {
     get world(){ return world }, get combat(){ return combat }, player,
     onSwitch: (i)=>{
+      const now = performance.now();
+      if(now - (window.__lastSwitchAt || 0) < 320) return;   // 防连点误切
+      window.__lastSwitchAt = now;
       if(!setActive(i)) return;
       updateHUD(); sfx.switchChar();
       const def2 = activeDef();
@@ -556,8 +559,10 @@ function stickMove(x, y){
   if(!stickState.active) return;
   const dx = x - stickState.bx, dy = y - stickState.by;
   const m = Math.hypot(dx, dy);
+  stickState.sprint = m > STICK_R * 1.35;
   const k = m > STICK_R ? STICK_R / m : 1;
   knob.style.transform = `translate(${(dx*k).toFixed(1)}px,${(dy*k).toFixed(1)}px)`;
+  stick.classList.toggle('sprint', !!stickState.sprint);
   const mag = Math.min(1, m / STICK_R);
   if(mag < STICK_DEAD){ stickState.vx = 0; stickState.vy = 0; return; }
   const amp = Math.pow((mag - STICK_DEAD) / (1 - STICK_DEAD), 1.3);
@@ -567,7 +572,7 @@ function stickMove(x, y){
 function stickEnd(){
   stickState.active = false; stickState.vx = 0; stickState.vy = 0;
   knob.style.transform = '';
-  stick.classList.remove('on');
+  stick.classList.remove('on'); stick.classList.remove('sprint');
   stick.style.opacity = '';
 }
 function inStickZone(x, y){ return x < W * 0.5 && y > H * 0.5; }
@@ -870,6 +875,7 @@ function update(dt, t){
     const a = -camYaw, ca = Math.cos(a), sa = Math.sin(a);
     const nx = (mx*ca - my*sa)/m, ny = (mx*sa + my*ca)/m;
     let sp = player.speed * (1 + (resonanceBonus?.()?.speed || 0));
+    if(stickState.sprint && stickState.active) sp *= 1.55;
     const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
     if(sprint && player.stamina > 1){ sp *= 1.62; player.stamina = Math.max(0, player.stamina - 26*dt); }
     else player.stamina = Math.min(100, player.stamina + 20*dt);
