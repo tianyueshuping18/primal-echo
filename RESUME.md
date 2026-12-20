@@ -32,11 +32,15 @@
 - [x] 静态检查 test/static.mjs（语法/立绘/隐私/3D 方法/vendor 体积）
 
 ## 持续运转协议（2026-12-20 起）
-1. 每轮开始：读本文件 → `git log --oneline | head -5` → 跑 `node test/smoke.mjs`、`test/playthrough.mjs`、`test/campaign.mjs`、`test/bosses.mjs`、`test/static.mjs`、`test/perf.mjs`、`test/visual.mjs`、`test/browser-ui.mjs`。
+1. 每轮开始：读本文件 → `git log --oneline | head -5` → 跑 `node test/all.mjs`（8 套一次跑完）。
 2. 挑「下一步」里第一条未完成的做，做完必须：测试全绿 → commit → push → 更新本文件勾选状态。
 3. 没有新需求时按优先级自选：3D 打磨 > 手感 > 内容（第三章）> 性能 > 文案。
 4. 每 3 轮做一次「验收复跑」：两套测试 + 线上 curl 全部资源 200 + 手机竖屏/横屏布局静态检查。
 5. 引擎不关就一直做，直到用户叫停或验收矩阵全绿。
+
+## v6.4 一键回归
+- `node test/all.mjs` 串跑 8 套验收并汇总（冒烟/通关/战役/首领/静态/性能/真浏览器画面/真浏览器 UI）
+- 章末结算与终章页面补「进度已自动保存」提示
 
 ## v6.3 真浏览器 UI 巡游
 - 新增 test/browser-ui.mjs：真实点击走遍每日委托/成就/回廊/引导/支线/回忆/资料馆（含 5 个分页）、2D/3D 切换重载、章节切换、十连祈愿

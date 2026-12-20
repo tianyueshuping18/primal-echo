@@ -335,6 +335,7 @@ function showChapterSummary(ch){
         <span>首领</span><b>${c.boss ? '已击破' : '—'}</b>
         <span>主线</span><b>${cfg.quests.length} 幕全清</b>
       </div>
+      <div class="mini" style="margin-top:12px;color:#8fa6c6">进度已自动保存，可在设置里导出存档</div>
       <div class="enter" id="chsumClose">继续</div>
     </div>`;
   document.getElementById('app').appendChild(w);
@@ -364,6 +365,7 @@ function showEnding(){
         <span>元素反应</span><b>${state.stats.reactions || 0}</b>
         <span>深渊回廊</span><b>第 ${state.trial.best} 波</b>
       </div>
+      <div class="mini" style="margin-top:14px;color:#8fa6c6">进度已自动保存；设置里可导出存档，也能重开新旅程</div>
       <div class="enter" id="btnEndingClose">回到风里</div>
     </div>`;
   document.getElementById('app').appendChild(w);
