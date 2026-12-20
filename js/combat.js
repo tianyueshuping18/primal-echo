@@ -1,7 +1,7 @@
 // ── 战斗：敌人 / 元素反应 / 技能 / 特效 ───────────────────────────
 import { ENEMIES, ELEMENTS, REACTIONS, CHAR_BY_ID } from './data.js';
 import { clamp, dist, randInt, pick, chance, rnd, toast, fmt } from './util.js';
-import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus, talentMult } from './state.js';
+import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus, talentMult, addAffinity } from './state.js';
 import { sfx } from './audio.js';
 
 const ENEMY_RES = 0.1;
@@ -214,6 +214,7 @@ export class Combat {
     for(let i=0;i<8;i++) this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:rnd(140,-140), vy:rnd(-40,-160), life:0.7, max:0.7, color:d.color });
     grant({ mora: d.mora, books: e.boss ? 6 : (chance(0.22) ? 1 : 0) });
     state.stats.kills++;
+    addAffinity(activeId(), 1);
     const pr = noteProgress('kill');
     if(pr?.done) toast(`任务完成：${pr.quest.title}　${awardText(pr.reward)}`, 3000);
     if(e.boss){

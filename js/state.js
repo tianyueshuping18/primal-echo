@@ -6,7 +6,7 @@ import { store, clamp, toast, fmt } from './util.js';
 export const SAVE_KEY = 'primal-echo.save.v3';
 
 export function newCharState(id, owned=false){
-  return { owned, level:1, asc:1, weapon:null, cons:0, hp:1, talent:{ skill:1, burst:1 } };
+  return { owned, level:1, asc:1, weapon:null, cons:0, hp:1, talent:{ skill:1, burst:1 }, affinity:0 };
 }
 
 export function newState(seed=20261220){
@@ -137,7 +137,7 @@ export function statsOf(id){
   const ascMult = 1 + (asc-1) * 0.13;
   const rb = resonanceBonus();
   const hp  = Math.round(def.baseHP  * (1 + 0.072*(lv-1)) * ascMult * (1 + rb.hp));
-  const atk = Math.round(def.baseATK * (1 + 0.058*(lv-1)) * ascMult * (1 + rb.atk));
+  const atk = Math.round(def.baseATK * (1 + 0.058*(lv-1)) * ascMult * (1 + rb.atk) * (1 + affinityBonus(id)));
   const dfn = Math.round(def.baseDEF * (1 + 0.050*(lv-1)) * ascMult);
   const w = weaponOf(id);
   const wAtk = Math.round(atk * (w ? w.atk : 0));
@@ -154,6 +154,26 @@ export function talentOf(id, which){
 }
 export const TALENT_CAP = 10;
 export function talentMult(id, which){ return 1 + 0.09 * (talentOf(id, which) - 1); }
+
+// ── 好感度：上场击杀累积，满级给一点攻击加成 ───────────
+export const AFFINITY_CAP = 10;
+export function affinityOf(id){ return Math.min(AFFINITY_CAP, state.chars[id]?.affinity || 0); }
+export function addAffinity(id, n=1){
+  const cs = state.chars[id]; if(!cs || !cs.owned) return;
+  cs.affinity = Math.min(AFFINITY_CAP, (cs.affinity || 0) + n);
+}
+export function affinityBonus(id){
+  if(!state.party.includes(id)) return 0;
+  return Math.min(0.05, affinityOf(id) * 0.005);
+}
+export function giftCost(id){ return 200 + affinityOf(id) * 150; }
+export function doGift(id){
+  const cs = state.chars[id];
+  if(!cs || !cs.owned || affinityOf(id) >= AFFINITY_CAP) return false;
+  const c = giftCost(id);
+  if(state.mora < c) return false;
+  state.mora -= c; cs.affinity = affinityOf(id) + 1; save(); return true;
+}
 export function talentCost(id, which){
   const lv = talentOf(id, which);
   return { books: 2 + lv, mora: 300 * lv };

@@ -4,6 +4,7 @@ import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLeve
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
          talentOf, talentCost, canTalent, doTalent, talentMult, TALENT_CAP,
+         affinityOf, affinityBonus, giftCost, doGift, AFFINITY_CAP,
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
@@ -194,6 +195,7 @@ function panelParty(panel){
       <div class="stat"><span>攻击</span><b>${st.atk}</b></div>
       <div class="stat"><span>生命</span><b>${st.hp}</b></div>
       <div class="stat"><span>武器</span><b>${WEAPONS.find(w=>w.id===cs.weapon)?.name || '—'}</b></div>
+      <div class="stat"><span>好感度</span><b>${'♥'.repeat(affinityOf(c.id)) || '—'} ${affinityOf(c.id)}/${AFFINITY_CAP}</b></div>
       <div class="chips">
         <span class="tag">${c.skill.name}</span><span class="tag">${c.burst.name}</span>
         <span class="tag">${inParty>=0 ? '队伍 '+(inParty+1)+'号位' : '待命'}</span>
@@ -658,6 +660,10 @@ function panelChar(panel, id){
   const asc = el('button','btn ghost', `突破（上限 ${levelCap(id)}${cs.asc<6?' → '+[0,20,40,50,70,80,90][cs.asc+1]:''}）`);
   asc.disabled = !canAscend(id);
   asc.onclick = ()=>{ if(doAscend(id)){ sfx.levelup(); openPanel('char', id); updateHUD(); } };
+  const gift = el('button','btn ghost', `赠礼（${giftCost(id)}🪙 → 好感 +1）`);
+  gift.disabled = affinityOf(id) >= AFFINITY_CAP || state.mora < giftCost(id);
+  gift.onclick = ()=>{ if(doGift(id)){ sfx.ui(); toast('好感度提升'); openPanel('char', id); } };
+  acts.append(gift);
   const back = el('button','btn ghost','返回队伍');
   back.onclick = ()=> openPanel('party');
   acts.append(up, asc, back);

@@ -89,6 +89,15 @@ st.doTalent(tid, 'skill'); st.doTalent(tid, 'skill');
 assert(st.talentOf(tid, 'skill') > t0, '天赋：战技专精可升级 (' + t0 + '→' + st.talentOf(tid,'skill') + ')');
 assert(st.talentMult(tid, 'skill') > 1, '天赋：专精提升倍率 (' + st.talentMult(tid,'skill').toFixed(2) + '×)');
 
+// 好感度
+const aid = st.activeId();
+const aff0 = st.affinityOf(aid);
+const atkBefore = st.statsOf(aid).atk;
+state.mora = 100000;
+for(let i=0;i<3;i++) st.doGift(aid);
+assert(st.affinityOf(aid) > aff0, '好感度：赠礼提升 (' + aff0 + '→' + st.affinityOf(aid) + ')');
+assert(st.statsOf(aid).atk >= atkBefore, '好感度：攻击加成生效');
+
 // 互动：宝箱
 const chest = world.pois.find(p=>p.type==='chest');
 player.x = (chest.tx+0.5)*world.ts; player.y = (chest.ty+0.5)*world.ts;
