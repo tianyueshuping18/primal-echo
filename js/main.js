@@ -568,7 +568,7 @@ function markTut(key){
 function doAttack(){
   if(player.atkCd > 0) return;
   const def = activeDef();
-  player.atkCd = def.weapon === '弓' || def.weapon === '法器' ? 0.5 : 0.4;
+  player.atkCd = def.weapon === '弓' || def.weapon === '法器' ? 0.45 : 0.38;
   combat.normalAttack(player);
   markTut('attack');
 }

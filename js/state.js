@@ -27,7 +27,7 @@ export function newState(seed=20261220){
   return {
     v:3, seed, chapter: 1,
     profile: { name:'回响者', gender:'f' },
-    primogems: 480, mora: 1200, books: 6, stella: 0,
+    primogems: 800, mora: 1500, books: 8, stella: 0,
     chars,
     party: ['lin','ji',null,null],
     active: 0,
