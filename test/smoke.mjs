@@ -108,6 +108,14 @@ const eN1 = combat.spawnEnemy('wanderer', player.x + 340, player.y);
 assert(eN1.maxHp > eN0.maxHp, '二周目：敌人血量提升 (' + eN0.maxHp + '→' + eN1.maxHp + ')');
 state.ng = 0;
 
+// 复苏料理
+state.materials.revive = 1;
+state.party.filter(Boolean).forEach(id=> st.setHp(id, 0));
+assert(st.reviveAll() === true, '复苏料理：可以使用');
+assert(st.hpOf(state.party.filter(Boolean)[0]) > 0, '复苏料理：角色恢复生命');
+state.mora = 5000;
+assert(st.buyRevive() === true, '复苏料理：可以购买');
+
 // 武器精炼
 const w0 = state.weapons[0];
 state.weaponRef[w0] = 1;      // 前面 120 抽可能已经把精炼顶满，这里重置再测

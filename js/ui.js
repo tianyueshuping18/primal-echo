@@ -1,6 +1,6 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
 import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE, ENEMIES, REACTIONS } from './data.js';
-import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP, titleOf,
+import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP, titleOf, reviveAll, buyRevive, REVIVE_COST,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
          talentOf, talentCost, canTalent, doTalent, talentMult, TALENT_CAP, consOf, consBonus, CONSTELLATIONS,
@@ -351,10 +351,26 @@ function panelBag(panel){
     <div class="stat"><span>📖 冒险阅历</span><b>${fmt(state.books)}</b></div>
     <div class="stat"><span>✦ 星辉</span><b>${fmt(state.stella)}</b></div>
     <div class="stat"><span>💠 元素晶核</span><b>${fmt(state.materials?.crystal || 0)}</b></div>
+    <div class="stat"><span>🍲 复苏料理</span><b>${fmt(state.materials?.revive || 0)}</b></div>
     <div class="stat"><span>击败敌人</span><b>${state.stats.kills}</b></div>
     <div class="stat"><span>开启宝箱</span><b>${state.stats.chests}</b></div>
     <div class="stat"><span>祈愿次数</span><b>${state.stats.wishes}</b></div>`;
   box.appendChild(res);
+  const reviveCard = el('div','card');
+  reviveCard.style.marginTop = '10px';
+  reviveCard.innerHTML = `<div class="nm">复苏料理</div>
+    <div class="mini" style="margin-top:4px">全队倒下的角色回到 50% 生命。购买 800🪙。</div>`;
+  const rrow = el('div','row'); rrow.style.cssText = 'gap:8px;margin-top:8px';
+  const useB = el('button','btn ghost','使用');
+  useB.disabled = !(state.materials?.revive > 0);
+  useB.onclick = ()=>{ if(reviveAll()){ toast('全队复活完毕'); openPanel('bag'); updateHUD(); } else toast('没有可用料理或没人倒下'); };
+  const buyB = el('button','btn ghost', `购买（${REVIVE_COST}🪙）`);
+  buyB.disabled = state.mora < REVIVE_COST;
+  buyB.onclick = ()=>{ if(buyRevive()){ toast('买了一份复苏料理'); openPanel('bag'); } };
+  rrow.append(useB, buyB);
+  reviveCard.appendChild(rrow);
+  panel.appendChild(reviveCard);
+
   const w = el('div','card');
   const ownedW = (state.weapons||[]).map(id=> WEAPONS.find(x=>x.id===id)).filter(Boolean);
   w.innerHTML = `<div class="nm">武器库（${ownedW.length}）</div>
