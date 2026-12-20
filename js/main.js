@@ -506,7 +506,7 @@ function update(dt, t){
 
   // HUD 与地图节流
   hudT += dt; miniT += dt;
-  if(hudT > 0.12){ hudT = 0; updateHUD(); }
+  if(hudT > 0.12){ hudT = 0; updateHUD(); updateComboUI(); updateLowHp(); }
   if(miniT > 0.35){ miniT = 0; drawMini(); }
   if(t - lastSave > 6){ lastSave = t; persist(); }
 }
@@ -825,6 +825,21 @@ function drawPrompt(){
   ctx.beginPath(); ctx.roundRect(x-w/2, y-13, w, 26, 13); ctx.fill();
   ctx.strokeStyle = 'rgba(232,200,135,.6)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = '#ffe9bd'; ctx.textAlign = 'center'; ctx.fillText(label, x, y+4); ctx.textAlign = 'left';
+}
+
+function updateComboUI(){
+  const el2 = document.getElementById('combo');
+  if(!el2) return;
+  const c = combat.combo || 0;
+  if(c >= 2){
+    el2.innerHTML = c + ' 连击<small>' + (combat.comboT > 0 ? 'COMBO' : '') + '</small>';
+    el2.classList.add('on');
+  } else el2.classList.remove('on');
+}
+
+function updateLowHp(){
+  const hp = hpOf(activeId());
+  document.body.classList.toggle('lowhp', hp > 0 && hp < 0.3);
 }
 
 function updateHint3D(){

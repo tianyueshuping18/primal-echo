@@ -309,6 +309,15 @@ body.portrait .rotate{display:grid}
 .ehp.boss{width:120px;height:8px;border-color:rgba(180,150,255,.5)}
 .ehp.boss i{background:linear-gradient(90deg,#7b5cff,#c9a6ff)}
 .ehp .aura{position:absolute;left:-9px;top:-1px;width:6px;height:6px;border-radius:50%}
+
+.combo{position:absolute;right:calc(76px + env(safe-area-inset-right));top:38%;z-index:16;pointer-events:none;
+  font:800 30px/1 system-ui;color:#ffe9b8;text-shadow:0 4px 16px rgba(0,0,0,.8),0 0 24px rgba(255,200,120,.45);
+  opacity:0;transform:scale(.8);transition:opacity .18s,transform .18s}
+.combo.on{opacity:1;transform:scale(1)}
+.combo small{font-size:12px;letter-spacing:.2em;display:block;color:#fff3d8;margin-top:4px}
+body.lowhp:after{content:'';position:absolute;inset:0;pointer-events:none;z-index:9;
+  box-shadow:inset 0 0 90px rgba(255,40,40,.5);animation:lowhp 1.6s ease-in-out infinite}
+@keyframes lowhp{0%,100%{opacity:.45}50%{opacity:.9}}
 </style>
 </head>
 <body>
@@ -350,6 +359,7 @@ body.portrait .rotate{display:grid}
   <div id="overlayRoot"></div>
   <div id="locBanner" class="locbanner"></div>
   <div id="hint3d" class="hint3d"></div>
+  <div id="combo" class="combo"></div>
   <div id="dmgLayer" class="dmglayer"></div>
   <div id="ehpLayer" class="ehplayer"></div>
   <div id="toast"></div>

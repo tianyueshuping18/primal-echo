@@ -7,6 +7,19 @@ const TILE_COLORS = {
   [T.WATER]: 0x14375c, [T.SAND]: 0xcbb98c, [T.GRASS]: 0x3f7a4a,
   [T.STONE]: 0x6a7484, [T.TREE]: 0x2f6b3f, [T.ROCK]: 0x7b8794,
 };
+const THEME_LIGHT = {
+  meadow:  { sky:0x0b1626, fog:0x0d1c30, dir:0xffe7bd, dirI:1.5, hemi:0xcfe3ff, hemiI:1.15 },
+  crag:    { sky:0x1a1712, fog:0x221d16, dir:0xffe0b0, dirI:1.35, hemi:0xe6d8c0, hemiI:1.0 },
+  tide:    { sky:0x0a1c2c, fog:0x0d2436, dir:0xbfe0ff, dirI:1.25, hemi:0xa8d6ff, hemiI:1.05 },
+  ember:   { sky:0x2a0f08, fog:0x3a1509, dir:0xffb070, dirI:1.7, hemi:0xffb08a, hemiI:0.95 },
+  frost:   { sky:0x16283a, fog:0x20384c, dir:0xeaf6ff, dirI:1.4, hemi:0xd8f0ff, hemiI:1.25 },
+  storm:   { sky:0x141026, fog:0x1c1638, dir:0xc0a8ff, dirI:1.25, hemi:0xb0a8ff, hemiI:1.0 },
+  verdant: { sky:0x0a2418, fog:0x0e3020, dir:0xd8ffb0, dirI:1.35, hemi:0xc0ffd8, hemiI:1.1 },
+  sky:     { sky:0x122a44, fog:0x1a3a5a, dir:0xeef4ff, dirI:1.45, hemi:0xd8e8ff, hemiI:1.2 },
+  void:    { sky:0x07060e, fog:0x0a0816, dir:0x9a8ad8, dirI:0.9,  hemi:0x6a5aa0, hemiI:0.8 },
+  aether:  { sky:0x1a2438, fog:0x243450, dir:0xffe6b0, dirI:1.5, hemi:0xffe9c0, hemiI:1.2 },
+};
+
 const ELEM_HEX = {
   pyro:0xff7a4d, hydro:0x4dbcff, electro:0xc08bff, cryo:0x9fe8ff,
   anemo:0x66e0b0, geo:0xffcf5c, dendro:0x9be05a, none:0xd8e6f8,
@@ -39,12 +52,12 @@ export class ThreeView {
     this.camera = new THREE.PerspectiveCamera(52, window.innerWidth/window.innerHeight, 0.1, 200);
     this.camera.position.set(0, 6, 10);
 
-    const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x24331f, 1.15);
-    this.scene.add(hemi);
-    const dir = new THREE.DirectionalLight(0xffe7bd, 1.5);
-    dir.position.set(14, 22, 10);
-    dir.castShadow = false;
-    this.scene.add(dir);
+    this.hemi = new THREE.HemisphereLight(0xcfe3ff, 0x24331f, 1.15);
+    this.scene.add(this.hemi);
+    this.dir = new THREE.DirectionalLight(0xffe7bd, 1.5);
+    this.dir.position.set(14, 22, 10);
+    this.dir.castShadow = false;
+    this.scene.add(this.dir);
     const rim = new THREE.DirectionalLight(0x88aaff, 0.5);
     rim.position.set(-12, 8, -10);
     this.scene.add(rim);
@@ -58,6 +71,7 @@ export class ThreeView {
     this.tmp = new THREE.Vector3();
 
     this.buildWorld();
+    this.applyTheme();
     this.buildPlayer();
     this.buildWeather();
     this.resize();
@@ -216,6 +230,16 @@ export class ThreeView {
     for(const g of this.poiMeshes || []) this.scene.remove(g);
     this.poiMeshes = [];
     this.buildPois();
+  }
+
+  applyTheme(){
+    const th = THEME_LIGHT[this.world.theme] || THEME_LIGHT.meadow;
+    this.skyTop.setHex(th.sky);
+    this.skyBot.setHex(th.fog);
+    this.scene.background.setHex(th.sky);
+    this.scene.fog.color.setHex(th.fog);
+    if(this.hemi){ this.hemi.color.setHex(th.hemi); this.hemi.intensity = th.hemiI; }
+    if(this.dir){ this.dir.color.setHex(th.dir); this.dir.intensity = th.dirI; }
   }
 
   buildWeather(){

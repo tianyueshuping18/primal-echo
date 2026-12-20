@@ -624,6 +624,12 @@ export class Combat {
       if(e.aura){
         ctx.strokeStyle = ELEMENTS[e.aura].color; ctx.lineWidth = 2;
         ctx.globalAlpha = .85; ctx.beginPath(); ctx.arc(0, 0, e.r+6, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+        const ax = 0, ay = -e.r - 16;
+        ctx.fillStyle = 'rgba(6,12,22,.75)';
+        ctx.beginPath(); ctx.arc(ax, ay, 7, 0, 7); ctx.fill();
+        ctx.fillStyle = ELEMENTS[e.aura].color;
+        ctx.font = '700 9px system-ui'; ctx.textAlign='center';
+        ctx.fillText(ELEMENTS[e.aura].name, ax, ay+3); ctx.textAlign='left';
       }
       ctx.restore();
       if(e.tele > 0){
