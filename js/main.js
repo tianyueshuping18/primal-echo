@@ -38,6 +38,7 @@ let lightning = 0;
 const ghosts = [];
 const ripples = [];
 let lastLocName = '';
+let idleT = 0;
 const trial = { active:false, wave:0, gap:0, back:{ x:0, y:0 } };
 const chamber = { active:false, stage:0, back:{ x:0, y:0 } };
 
@@ -583,7 +584,7 @@ function loop(now){
 }
 
 function update(dt, t){
-  if(combat.hitstop > 0) dt *= 0.28;
+  if(combat.hitstop > 0 && !reduceMotion()) dt *= 0.28;
   if(combat.slowmo > 0){ combat.slowmo -= dt; dt *= 0.4; }
   // 移动
   let mx = 0, my = 0;
@@ -594,7 +595,11 @@ function update(dt, t){
   if(stickState.active){ mx += stickState.dx/46; my += stickState.dy/46; }
   const m = Math.hypot(mx,my);
   player.moving = m > 0.12;
-  if(player.moving) markTut('move');
+  if(player.moving){ markTut('move'); idleT = 0; } else idleT += dt;
+  state.stats.playtime = (state.stats.playtime || 0) + dt;
+  const hints = (state.flags.hints = state.flags.hints || {});
+  if(!hints.move && idleT > 10){ hints.move = true; toast('用 WASD / 左下摇杆移动，右下角是攻击与技能', 4200); save(); }
+  if(!hints.talk && idleT > 26){ hints.talk = true; toast('营地里的岚在等你：走近后按 F 对话', 4200); save(); }
   if(player.moving && Math.random() < dt*3){
     const nx = player.x + Math.cos(player.face)*22, ny = player.y + Math.sin(player.face)*22;
     if(world.inWater(nx, ny)) ripples.push({ x:nx, y:ny, life:0.9, max:0.9 });
@@ -764,9 +769,14 @@ function locName(){
 
 // ── 渲染 ─────────────────────────────────────────
 const QUALITY = { high: 1, mid: 0.6, low: 0.32 };
+function reduceMotion(){
+  if(state.settings?.reduceMotion) return true;
+  try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; }
+}
 function weatherCount(cfg){
   const q = (state.settings && state.settings.quality) || 'high';
-  return Math.max(6, Math.round(cfg.count * (QUALITY[q] ?? 1)));
+  const rm = reduceMotion() ? 0.35 : 1;
+  return Math.max(4, Math.round(cfg.count * (QUALITY[q] ?? 1) * rm));
 }
 function mkWeather(cfg){
   const p = { x: Math.random()*W, y: Math.random()*H, a: 0.35 + Math.random()*0.5, s: 0.4 + Math.random()*1.1, ph: Math.random()*6.28 };
@@ -872,7 +882,7 @@ function render(t){
     }
   }
   ctx.clearRect(0,0,W,H);
-  const sh = combat.shake || 0;
+  const sh = reduceMotion() ? 0 : (combat.shake || 0);
   const span = Math.hypot(W, H) / camZoom + 200;
   ctx.save();
   ctx.translate(W/2, H/2);

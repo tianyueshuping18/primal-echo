@@ -427,7 +427,8 @@ function panelMap(panel){
 
 // 菜单
 function panelMenu(panel){
-  head(panel, '设置', `原初回响 · v1.8　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name}`);
+  const mins = Math.floor((state.stats.playtime || 0) / 60);
+  head(panel, '设置', `原初回响 · v4.7　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name} · 游玩 ${mins} 分钟`);
   const box = el('div','grid');
   box.innerHTML = `
     <div class="card">
@@ -469,6 +470,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnSide" style="padding:6px 12px;font-size:12px">支线目标</button>
         <button class="btn ghost" id="btnRecall" style="padding:6px 12px;font-size:12px">首领回忆</button>
         <button class="btn ghost" id="btnCodex" style="padding:6px 12px;font-size:12px">资料馆</button>
+        <button class="btn ghost" id="btnMotion" style="padding:6px 12px;font-size:12px">动态效果：开</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -492,6 +494,18 @@ function panelMenu(panel){
       setVolume(next);
       vb.textContent = '音量：' + Math.round(next/0.28*100) + '%';
       sfx.ui();
+    };
+  }
+  const mob = panel.querySelector('#btnMotion');
+  if(mob){
+    const on = !state.settings?.reduceMotion;
+    mob.textContent = on ? '动态效果：开' : '动态效果：关';
+    mob.onclick = ()=>{
+      state.settings = state.settings || {};
+      state.settings.reduceMotion = !state.settings.reduceMotion;
+      save();
+      mob.textContent = state.settings.reduceMotion ? '动态效果：关' : '动态效果：开';
+      toast(state.settings.reduceMotion ? '已减少屏震与粒子（护眼/省电）' : '已恢复动态效果', 2200);
     };
   }
   const cb = panel.querySelector('#btnCodex');
