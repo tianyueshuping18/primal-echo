@@ -210,7 +210,7 @@ export class Combat {
     sfx.kill();
     this.slowmo = 0.22;
     const d = ENEMIES[e.type];
-    this.pushNumber(e.x, e.y - e.r - 20, '击败', '#b8f3c9', false, 1.1);
+    if(e.boss || e.elite) this.pushNumber(e.x, e.y - e.r - 20, '击败', '#b8f3c9', false, 1.1);
     for(let i=0;i<8;i++) this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:rnd(140,-140), vy:rnd(-40,-160), life:0.7, max:0.7, color:d.color });
     grant({ mora: d.mora, books: e.boss ? 6 : (chance(0.22) ? 1 : 0) });
     if(e.boss) state.materials.crystal = (state.materials.crystal || 0) + 5;
@@ -237,7 +237,10 @@ export class Combat {
   }
 
   pushNumber(x, y, text, color, crit=false, scale=1){
-    this.numbers.push({ x, y, text, color, crit, scale, life: crit?1.05:0.85, max: crit?1.05:0.85, vy: crit?-46:-34 });
+    if(this.numbers.length > 46) this.numbers.shift();
+    const jx = (Math.random()-0.5) * 26;
+    const jy = (Math.random()-0.5) * 10 - this.numbers.length % 5 * 4;
+    this.numbers.push({ x: x + jx, y: y + jy, text, color, crit, scale, life: crit?0.95:0.75, max: crit?0.95:0.75, vy: crit?-46:-34 });
   }
   ring(x, y, r, color, life=0.45){ this.effects.push({ kind:'ring', x, y, r, color, life, max:life }); }
   slash(x, y, ang, color, r=60){ this.effects.push({ kind:'slash', x, y, ang, color, r, life:0.22, max:0.22 }); }

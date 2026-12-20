@@ -150,6 +150,8 @@ function boot(){
     if(!combat.recallMode && state.chapter === 10) setTimeout(()=>{ if(!state.flags.ending) showEnding(); }, 1400);
   };
   combat.onPartyWipe = ()=>{ if(trial.active) endTrial(); };
+  game.state = state;            // 方便控制台调试 / 自动化验收
+  game.save = save;
   window.__game = game;
   initUI(game);
   updateHUD();
@@ -1046,7 +1048,7 @@ function drawPlayer(t){
   // 背对相机时只看到背面：屏幕朝向 = 世界朝向 - 方位角
   const sface = player.face - camYaw;
   const back = Math.sin(sface) < -0.12;
-  drawHeroGfx(ctx, { x, y, def, look, gender, face: player.face - camYaw, bob, t, back });
+  drawHeroGfx(ctx, { x, y, def, look, gender, face: player.face - camYaw, bob, t, back, scale: 1.28 });
 
   const hp = hpOf(activeId());
   if(hp < 1){

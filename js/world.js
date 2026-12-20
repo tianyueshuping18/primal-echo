@@ -7,7 +7,7 @@ export const T = { WATER:0, SAND:1, GRASS:2, STONE:3, TREE:4, ROCK:5 };
 
 export const THEMES = {
   meadow: { name:'风起之野', water:'#15335a', sand:'#d8c79b',
-    grass:['#3c7448','#417c4d','#376b43','#45814f'], stone:['#5b6879','#647082','#556171'],
+    grass:['#3d7649','#407a4c','#3b7247','#427e4e'], stone:['#5b6879','#647082','#556171'],
     tree:'#2f6b3f', tree2:'#3d8a50', fog:'rgba(10,22,36,.0)', waterHi:0.86 },
   ember: { name:'熔风谷', water:'#3a2018', sand:'#8a6a4a',
     grass:['#5a4030','#63482f','#4e3628','#6a4d34'], stone:['#5b4640','#66504a','#503c36'],
@@ -151,9 +151,10 @@ export class World {
     }
     // 中央营地清场
     const midX = Math.floor(w/2), midY = Math.floor(h/2)+6;
-    for(let y=midY-4;y<=midY+4;y++) for(let x=midX-5;x<=midX+5;x++){
+    for(let y=midY-5;y<=midY+5;y++) for(let x=midX-6;x<=midX+6;x++){
       if(!this.inside(x,y)) continue;
-      this.tiles[this.idx(x,y)] = T.SAND;
+      const dx = (x-midX)/6.4, dy = (y-midY)/5.4;
+      if(dx*dx + dy*dy <= 1) this.tiles[this.idx(x,y)] = T.SAND;
     }
     this.placePois(midX, midY);
   }
@@ -258,6 +259,25 @@ export class World {
 
   // ── 渲染 ─────────────────────────────────────────
   // 相机空间绘制：原点 = 屏幕中心（由 main 施加旋转/平移）
+  noisePattern(ctx){
+    if(this._pat) return this._pat;
+    try{
+      if(typeof document === 'undefined') return null;
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const g = c.getContext('2d');
+      const img = g.createImageData(64, 64);
+      for(let i=0;i<img.data.length;i+=4){
+        const v = Math.random() < 0.5 ? 0 : 255;
+        img.data[i] = img.data[i+1] = img.data[i+2] = v;
+        img.data[i+3] = Math.random() < 0.35 ? 26 : 0;
+      }
+      g.putImageData(img, 0, 0);
+      this._pat = ctx.createPattern(c, 'repeat');
+    }catch(e){ this._pat = null; }
+    return this._pat;
+  }
+
   draw(ctx, cam, span, t){
     const ts = this.ts;
     const vw = span, vh = span;
@@ -278,18 +298,41 @@ export class World {
         }
         ctx.fillStyle = pal[hsh % pal.length];
         ctx.fillRect(sx, sy, ts+1, ts+1);
-        if(tt === T.GRASS && hsh%11===0){
-          ctx.fillStyle='rgba(255,255,255,.05)';
-          ctx.fillRect(sx+8, sy+10, 3, 7); ctx.fillRect(sx+18, sy+18, 3, 6);
+        // 地表细节（确定性哈希，不闪）
+        const r1 = (hsh % 997) / 997, r2 = ((hsh >> 9) % 997) / 997;
+        if(tt === T.GRASS){
+          ctx.fillStyle = 'rgba(210,255,200,.10)';
+          ctx.fillRect(sx + 6 + r1*22, sy + 8 + r2*20, 2, 6);
+          if(hsh % 7 === 0){ ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(sx + 20 + r1*10, sy + 16, 2, 5); }
+          if(hsh % 23 === 0){
+            ctx.fillStyle = hsh % 2 ? 'rgba(255,224,150,.75)' : 'rgba(200,240,255,.7)';
+            ctx.beginPath(); ctx.arc(sx + 10 + r1*20, sy + 12 + r2*16, 1.9, 0, 7); ctx.fill();
+          }
+        } else if(tt === T.SAND){
+          if(hsh % 5 === 0){ ctx.fillStyle = 'rgba(0,0,0,.05)'; ctx.fillRect(sx + 8 + r1*18, sy + 10 + r2*18, 3, 2); }
+          if(hsh % 19 === 0){ ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(sx + 14 + r1*10, sy + 20 + r2*8, 2, 2); }
+        } else if(tt === T.STONE){
+          ctx.strokeStyle = 'rgba(0,0,0,.12)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(sx + r1*30, sy + r2*30); ctx.lineTo(sx + r1*30 + 9, sy + r2*30 + 5); ctx.stroke();
+        }
+        // 岸边浪花
+        if(tt === T.SAND || tt === T.GRASS){
+          const nearW = (dx2,dy2)=> this.tileAt(tx+dx2, ty+dy2) === T.WATER;
+          ctx.strokeStyle = 'rgba(210,240,255,.35)'; ctx.lineWidth = 2;
+          if(nearW(0,-1)){ ctx.beginPath(); ctx.moveTo(sx, sy+1); ctx.lineTo(sx+ts, sy+1); ctx.stroke(); }
+          if(nearW(0,1)){ ctx.beginPath(); ctx.moveTo(sx, sy+ts-1); ctx.lineTo(sx+ts, sy+ts-1); ctx.stroke(); }
+          if(nearW(-1,0)){ ctx.beginPath(); ctx.moveTo(sx+1, sy); ctx.lineTo(sx+1, sy+ts); ctx.stroke(); }
+          if(nearW(1,0)){ ctx.beginPath(); ctx.moveTo(sx+ts-1, sy); ctx.lineTo(sx+ts-1, sy+ts); ctx.stroke(); }
         }
         if(tt === T.TREE){
           ctx.fillStyle='rgba(0,0,0,.22)';
           ctx.beginPath(); ctx.ellipse(sx+ts/2, sy+ts*0.86, ts*0.34, ts*0.14, 0, 0, 7); ctx.fill();
           ctx.fillStyle='#3a2a1d'; ctx.fillRect(sx+ts*0.44, sy+ts*0.52, ts*0.12, ts*0.3);
-          const r2 = ts*0.42;
+          const r2 = ts*0.50;
           ctx.fillStyle=this.pal.tree; ctx.beginPath(); ctx.arc(sx+ts/2, sy+ts*0.42, r2, 0, 7); ctx.fill();
           ctx.fillStyle=this.pal.tree2; ctx.beginPath(); ctx.arc(sx+ts*0.42, sy+ts*0.34, r2*0.62, 0, 7); ctx.fill();
           ctx.fillStyle='rgba(160,240,180,.22)'; ctx.beginPath(); ctx.arc(sx+ts*0.58, sy+ts*0.30, r2*0.36, 0, 7); ctx.fill();
+          ctx.fillStyle='rgba(20,60,35,.28)'; ctx.beginPath(); ctx.arc(sx+ts*0.34, sy+ts*0.56, r2*0.42, 0, 7); ctx.fill();
         }
         if(tt === T.ROCK){
           ctx.fillStyle='#3d4653'; ctx.beginPath(); ctx.ellipse(sx+ts/2, sy+ts*0.62, ts*0.36, ts*0.30, 0, 0, 7); ctx.fill();
@@ -297,6 +340,31 @@ export class World {
         }
       }
     }
+    // 细噪声叠加，压掉纯色块感
+    const pat = this.noisePattern(ctx);
+    if(pat){
+      ctx.save();
+      ctx.globalAlpha = 0.5;
+      ctx.globalCompositeOperation = 'overlay';
+      ctx.fillStyle = pat;
+      ctx.fillRect(-vw/2 - 10, -vh/2 - 10, vw + 20, vh + 20);
+      ctx.restore();
+    }
+
+    // 足迹小径：营地 → 方碑 / 首领
+    const camp = this.pois.find(p=>p.type==='camp');
+    if(camp){
+      const cx0 = camp.tx*ts + ts/2 - cam.x, cy0 = camp.ty*ts + ts/2 - cam.y;
+      for(const p of this.pois){
+        if(p.type !== 'totem' && p.type !== 'boss') continue;
+        const px0 = p.tx*ts + ts/2 - cam.x, py0 = p.ty*ts + ts/2 - cam.y;
+        ctx.strokeStyle = this.theme === 'void' ? 'rgba(160,150,220,.18)' : 'rgba(255,240,200,.16)';
+        ctx.lineWidth = 6; ctx.setLineDash([10, 12]);
+        ctx.beginPath(); ctx.moveTo(cx0, cy0); ctx.lineTo(px0, py0); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
     // 交互点
     for(const p of this.pois){
       const sx = p.tx*ts + ts/2 - cam.x, sy = p.ty*ts + ts/2 - cam.y;
