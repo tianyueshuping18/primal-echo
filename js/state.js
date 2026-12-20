@@ -31,6 +31,8 @@ export function newState(seed=20261220){
     chains: { 1: { index: 0, progress: {} }, 2: { index: 0, progress: {} } },
     worlds: { 1: null, 2: null },
     stats: { kills: 0, chests: 0, wishes: 0, deaths: 0 },
+    counters: { 1:{ kill:0, totem:0, chest:0, boss:0, talk:{} },
+                2:{ kill:0, totem:0, chest:0, boss:0, talk:{} } },
     flags: { introSeen: false, created: false, bossHint: false },
   };
 }
@@ -55,6 +57,12 @@ export function load(){
   state.profile = Object.assign({ name:'回响者', gender:'f' }, raw.profile || {});
   if(!state.worlds[state.chapter]) state.worlds[state.chapter] = { opened:[], totems:[], bossDead:false };
   state.stats = Object.assign(base.stats, raw.stats || {});
+  state.counters = Object.assign({ 1:{}, 2:{} }, raw.counters || {});
+  for(const ch of [1,2]){
+    const c = Object.assign({ kill:0, totem:0, chest:0, boss:0, talk:{} }, state.counters[ch] || {});
+    if(typeof c.talk !== 'object' || c.talk === null) c.talk = {};
+    state.counters[ch] = c;
+  }
   if(!Array.isArray(state.party) || state.party.length !== 4) state.party = ['lin','ji',null,null];
   state.party = state.party.map(id => (id && state.chars[id]?.owned) ? id : null);
   if(!state.party[0]) state.party[0] = 'lin';
@@ -143,24 +151,62 @@ export function chain(){
 }
 export const questList = () => state.chapter === 2 ? STORY2_QUESTS : STORY_QUESTS;
 export const curQuest = () => questList()[chain().index] || null;
+export function ctrs(){
+  const ch = state.chapter;
+  if(!state.counters[ch]) state.counters[ch] = { kill:0, totem:0, chest:0, boss:0, talk:{} };
+  const c = state.counters[ch];
+  if(typeof c.talk !== 'object' || c.talk === null) c.talk = {};
+  for(const k of ['kill','totem','chest','boss']) if(typeof c[k] !== 'number') c[k] = 0;
+  return c;
+}
+function counterValue(q){
+  const c = ctrs();
+  if(q.goal.type === 'talk'){
+    if(q.npc) return c.talk[q.npc] || 0;
+    return Object.values(c.talk).reduce((a,b)=>a+b,0);
+  }
+  return c[q.goal.type] || 0;
+}
 export function questProgress(){
   const q = curQuest(); if(!q) return { cur:0, need:0 };
-  const cur = chain().progress[q.id] || 0;
-  return { cur: Math.min(cur, q.goal.n), need: q.goal.n };
+  return { cur: Math.min(counterValue(q), q.goal.n), need: q.goal.n };
 }
-export function noteProgress(type, n=1){
-  const q = curQuest(); if(!q || q.goal.type !== type) return null;
-  const ch = chain();
-  ch.progress[q.id] = (ch.progress[q.id] || 0) + n;
-  if(ch.progress[q.id] >= q.goal.n){
+
+// 当前任务是否已被「之前做过的事」直接满足（例如先点亮了三座碑）
+export function syncQuest(){
+  let advanced = 0;
+  while(true){
+    const q = curQuest(); if(!q) break;
+    if(counterValue(q) < q.goal.n) break;
+    grant(q.reward);
+    chain().index++;
+    advanced++;
+    if(advanced > 20) break;
+  }
+  if(advanced) save();
+  return advanced;
+}
+export function noteProgress(type, n=1, npc=null){
+  const c = ctrs();
+  if(type === 'talk'){
+    const key = npc || 'any';
+    c.talk[key] = (c.talk[key] || 0) + n;
+  } else {
+    c[type] = (c[type] || 0) + n;
+  }
+  const q = curQuest();
+  const matched = q && q.goal.type === type && (type !== 'talk' || !q.npc || q.npc === npc);
+  if(matched && counterValue(q) >= q.goal.n){
     const r = q.reward;
     grant(r);
-    ch.index++;
+    chain().index++;
     save();
+    syncQuest();
     return { done:true, quest:q, reward:r };
   }
+  // 任务没对上，但计数器涨了：后面轮到这类任务时自动结算
   save();
-  return { done:false, quest:q, cur:ch.progress[q.id], need:q.goal.n };
+  return { done:false, quest:q, cur: q ? Math.min(counterValue(q), q.goal.n) : 0, need: q ? q.goal.n : 0 };
 }
 
 // ── 队伍编成 ───────────────────────────────────────────

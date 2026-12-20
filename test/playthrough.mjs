@@ -217,6 +217,7 @@ check(chainIdx() === 0, '章节：第二章任务链从第 1 条开始');
 waitMs(200);
 
 // 第二章：说话 → 击杀 → 宝箱 → 方碑 → Boss → 墨
+globalThis.__DBG = true;
 const cen = G.world.pois.find(p=>p.type==='npc' && p.npc==='cen');
 goto(cen); pressF();
 const l2 = advanceDialogue(28);

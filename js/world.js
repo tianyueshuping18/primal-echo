@@ -304,17 +304,30 @@ export class World {
     }
   }
 
-  drawMinimap(ctx, player, size){
+  buildMiniCache(size){
+    if(this._miniCache && this._miniSize === size) return this._miniCache;
+    const c = (typeof OffscreenCanvas !== 'undefined')
+      ? new OffscreenCanvas(size, size)
+      : Object.assign(document.createElement('canvas'), { width:size, height:size });
+    const g = c.getContext('2d');
     const s = size / this.w;
-    ctx.clearRect(0,0,size,size);
     const base = { [T.WATER]:'#12304f', [T.SAND]:'#8f8059', [T.GRASS]:'#315d3b', [T.STONE]:'#4a5665', [T.TREE]:'#24472e', [T.ROCK]:'#5b6675' };
     const mini = this.theme === 'crag'
       ? { [T.WATER]:'#16222e', [T.SAND]:'#7d6f52', [T.GRASS]:'#3b4a33', [T.STONE]:'#52555e', [T.TREE]:'#2b3327', [T.ROCK]:'#63656d' }
       : base;
-    for(let y=0;y<this.h;y+=1) for(let x=0;x<this.w;x+=1){
-      ctx.fillStyle = mini[this.tiles[this.idx(x,y)]] || '#315d3b';
-      ctx.fillRect(x*s, y*s, s+0.6, s+0.6);
+    for(let y=0;y<this.h;y++) for(let x=0;x<this.w;x++){
+      g.fillStyle = mini[this.tiles[this.idx(x,y)]] || '#315d3b';
+      g.fillRect(x*s, y*s, s+0.6, s+0.6);
     }
+    this._miniCache = c; this._miniSize = size;
+    return c;
+  }
+
+  drawMinimap(ctx, player, size){
+    const s = size / this.w;
+    const cache = this.buildMiniCache(size);
+    if(ctx.drawImage) ctx.drawImage(cache, 0, 0);
+    ctx.clearRect(0,0,size,size);
     for(const p of this.pois){
       if(p.type==='chest' && p.opened) continue;
       let c = '#e8c887';

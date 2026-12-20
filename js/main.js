@@ -6,7 +6,7 @@ import { DIALOGUES as D1 } from './story.js';
 import { DIALOGUES as D2 } from './story2.js';
 import { sfx, unlockAudio } from './audio.js';
 import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant,
-         hpOf, setHp, noteProgress, awardText, partyIds, curQuest } from './state.js';
+         hpOf, setHp, noteProgress, awardText, partyIds, curQuest, syncQuest as S_sync } from './state.js';
 import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults, showDialogue, dialogueOpen } from './ui.js';
 import { clamp, dist, lerp, toast, rnd, fmt, isTouch, $ } from './util.js';
 
@@ -52,14 +52,17 @@ function checkOrient(){
 window.addEventListener('orientationchange', ()=> setTimeout(checkOrient, 80));
 function tryLandscape(){
   const el = document.documentElement;
-  const go = ()=>{
+  const hint = document.getElementById('landscapeHint');
+  const go = (ok)=>{
+    if(!ok && hint) hint.textContent = '这个浏览器不让网页强制转向：请把手机横过来，会自动切换。';
     if(typeof screen !== 'undefined' && screen.orientation && screen.orientation.lock){
-      screen.orientation.lock('landscape').catch(()=>{});
+      screen.orientation.lock('landscape').then(()=>{ if(hint) hint.textContent = ''; }).catch(()=>{});
     }
     checkOrient();
   };
-  if(el.requestFullscreen) el.requestFullscreen().then(go).catch(go);
-  else go();
+  if(el.requestFullscreen){
+    el.requestFullscreen().then(()=>go(true)).catch(()=>go(false));
+  } else go(false);
 }
 
 // ── 初始化 ───────────────────────────────────────
@@ -131,11 +134,13 @@ function buildWorld(chapter, keepPos){
 
 function switchChapter(n){
   if(n === state.chapter) return;
+  closePanel();
   state.worlds[state.chapter] = state.world;
   state.chapter = n;
   state.flags = state.flags || {};
   save();
   buildWorld(n, false);
+  S_sync();
   persist();
   updateHUD();
   toast(n === 2 ? '抵达苍岩台地' : '回到风起之野', 2200);
@@ -214,10 +219,8 @@ if(stick){
 canvas.addEventListener('pointerdown', e=>{
   unlockAudio();
   if(isPanelOpen() || !started) return;
-  if(e.pointerType === 'touch'){
-    // 右侧区域点击 = 攻击
-    if(e.clientX < W*0.55) return;
-  }
+  // 触屏：摇杆与按钮是独立元素，不会落到 canvas，所以画面任意处都可攻击
+
   doAttack();
   player.face = Math.atan2(e.clientY - H/2, e.clientX - W/2);
 });
@@ -286,7 +289,7 @@ function talkTo(p){
   }
   if(!lines) return;
   showDialogue(lines, ()=>{
-    const r = noteProgress('talk');
+    const r = noteProgress('talk', 1, p.npc);
     if(r?.done) toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3000);
     updateHUD(); persist();
   });
@@ -305,6 +308,9 @@ function interact(){
     grant({ primogems:c.primogems, mora:c.mora, books:c.books });
     state.stats.chests++;
     toast(`开启${c.name}　${awardText(c)}`, 2400);
+    combat.effects.push({ kind:'beam', x:(p.tx+0.5)*world.ts, y:(p.ty+0.5)*world.ts, life:0.9, max:0.9 });
+    combat.ring((p.tx+0.5)*world.ts, (p.ty+0.5)*world.ts, 60, '#ffe9b0', 0.6);
+    sfx.chest();
     const r = noteProgress('chest');
     if(r?.done) setTimeout(()=>toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3000), 900);
     persist(); updateHUD();
@@ -313,6 +319,8 @@ function interact(){
     state.world.totems.push(p.id);
     grant({ primogems:30, mora:150 });
     toast('元素方碑亮起　💎30 🪙150');
+    combat.ring((p.tx+0.5)*world.ts, (p.ty+0.5)*world.ts, 90, '#ffe6a8', 0.8);
+    sfx.skill('geo');
     const r = noteProgress('totem');
     if(r?.done) setTimeout(()=>toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3000), 900);
     const all = world.pois.filter(x=>x.type==='totem');
@@ -381,8 +389,8 @@ function update(dt, t){
   // 相机
   cam.x = lerp(cam.x, player.x, Math.min(1, dt*7));
   cam.y = lerp(cam.y, player.y, Math.min(1, dt*7));
-  cam.x = clamp(cam.x, W/2*0.6, world.pxW - W/2*0.6);
-  cam.y = clamp(cam.y, H/2*0.6, world.pxH - H/2*0.6);
+  cam.x = world.pxW <= W ? world.pxW/2 : clamp(cam.x, W/2, world.pxW - W/2);
+  cam.y = world.pxH <= H ? world.pxH/2 : clamp(cam.y, H/2, world.pxH - H/2);
 
   combat.update(dt, player);
   // 体力耗尽
@@ -618,7 +626,10 @@ function drawPrompt(){
   if(!promptPoi) return;
   const x = (promptPoi.tx+0.5)*world.ts - cam.x + W/2;
   const y = (promptPoi.ty+0.5)*world.ts - cam.y + H/2 - 46;
-  const label = promptPoi.type==='chest' ? 'F 开启宝箱' : promptPoi.type==='totem' ? 'F 共鸣方碑' : 'F 恢复';
+  const label = promptPoi.type==='chest' ? 'F 开启宝箱'
+    : promptPoi.type==='totem' ? 'F 共鸣方碑'
+    : promptPoi.type==='npc' ? `F 与${promptPoi.name || '对方'}对话`
+    : 'F 恢复';
   ctx.font = '600 12px system-ui';
   const w = ctx.measureText(label).width + 22;
   ctx.fillStyle = 'rgba(8,16,28,.9)';

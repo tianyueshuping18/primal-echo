@@ -52,7 +52,7 @@ export const DIALOGUES = {
 // 第二章任务链（id 接续序章 s1–s6）
 export const STORY_QUESTS = [
   { id:'s7', act:'第四幕 · 无水台地', title:'守碑人', text:'在苍岩台地找到岑（靠近按 F）',
-    goal:{ type:'talk', n:1 }, reward:{ primogems:180, mora:900, books:4 } },
+    goal:{ type:'talk', n:1 }, npc:'cen', reward:{ primogems:180, mora:900, books:4 } },
   { id:'s8', act:'第四幕 · 无水台地', title:'清场', text:'击败 4 名台地上的游荡者',
     goal:{ type:'kill', n:4 }, reward:{ primogems:200, mora:1100, books:4 } },
   { id:'s9', act:'第五幕 · 第二座碑', title:'凿井补给', text:'开启 3 个宝箱，补上台地的水与粮',
@@ -62,7 +62,7 @@ export const STORY_QUESTS = [
   { id:'s11', act:'第六幕 · 石心之下', title:'无碑者', text:'击败碑心前的「磐骸」',
     goal:{ type:'boss', n:1 }, reward:{ primogems:420, mora:3200, books:10 } },
   { id:'s12', act:'第六幕 · 石心之下', title:'空碑', text:'与墨对话，问清碑心的去向',
-    goal:{ type:'talk', n:1 }, reward:{ primogems:240, mora:1600, books:6 } },
+    goal:{ type:'talk', n:1 }, npc:'mo', reward:{ primogems:240, mora:1600, books:6 } },
 ];
 
 export const ACT_NAMES = ['第四幕 · 无水台地', '第五幕 · 第二座碑', '第六幕 · 石心之下'];

@@ -662,6 +662,13 @@ export class Combat {
         g.addColorStop(0, fx.color); g.addColorStop(1,'rgba(0,0,0,0)');
         ctx.globalAlpha = k*0.55; ctx.fillStyle=g;
         ctx.beginPath(); ctx.arc(sx(fx), sy(fx), fx.r*(1.4-k*0.4),0,7); ctx.fill(); ctx.globalAlpha=1;
+      } else if(fx.kind === 'beam'){
+        const h = 180 * k;
+        const gx = ctx.createLinearGradient(sx(fx), sy(fx), sx(fx), sy(fx) - h);
+        gx.addColorStop(0, 'rgba(255,233,176,.85)'); gx.addColorStop(1, 'rgba(255,233,176,0)');
+        ctx.globalAlpha = k; ctx.fillStyle = gx;
+        ctx.fillRect(sx(fx) - 12*k, sy(fx) - h, 24*k, h);
+        ctx.globalAlpha = 1;
       } else if(fx.kind === 'spark'){
         ctx.globalAlpha = k; ctx.fillStyle = fx.color;
         ctx.beginPath(); ctx.arc(fx.x - cam.x + vw/2, fx.y - cam.y + vh/2, 2.4*k+1, 0, 7); ctx.fill(); ctx.globalAlpha=1;

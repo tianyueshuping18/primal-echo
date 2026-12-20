@@ -7,7 +7,7 @@ function ctx(){
     if(!AC) return null;
     ac = new AC();
     master = ac.createGain();
-    master.gain.value = 0.28;
+    master.gain.value = volume;
     master.connect(ac.destination);
   }
   if(ac.state === 'suspended') ac.resume();
@@ -15,7 +15,12 @@ function ctx(){
 }
 
 export function unlockAudio(){ ctx(); }
-export function setAudio(on){ enabled = on; if(master) master.gain.value = on ? 0.28 : 0; }
+export let volume = 0.28;
+export function setAudio(on){ enabled = on; applyVolume(); }
+export function setVolume(v){ volume = Math.max(0, Math.min(1, v)); enabled = volume > 0; applyVolume(); }
+export function audioVolume(){ return volume; }
+function applyVolume(){ if(master) master.gain.value = enabled ? volume * 0.28 / 0.28 * 0.28 : 0; if(master && !enabled) master.gain.value = 0; }
+
 export function audioOn(){ return enabled; }
 
 function tone({ freq=440, type='sine', dur=0.12, gain=0.3, slide=0, delay=0, attack=0.005 }={}){

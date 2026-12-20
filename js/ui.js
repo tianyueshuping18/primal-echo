@@ -7,8 +7,9 @@ import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
 import { NPCS as NPCS1, ACT_NAMES as ACT1 } from './story.js';
 import { NPCS as NPCS2, ACT_NAMES as ACT2 } from './story2.js';
 const NPCS = Object.assign({}, NPCS1, NPCS2);
-import { sfx, setAudio, audioOn } from './audio.js';
-import { el, $, fmt, clamp, toast, isTouch } from './util.js';
+import { sfx, setAudio, audioOn, setVolume, audioVolume } from './audio.js';
+import { el, $, fmt, clamp, toast, isTouch, store } from './util.js';
+import { SAVE_KEY } from './state.js';
 
 let G = null;
 let currentPanel = null;
@@ -51,31 +52,44 @@ const portrait = (id, name, cls='') =>
         onerror="this.style.display='none';this.parentNode.classList.add('noimg')">`;
 
 // ── HUD ─────────────────────────────────────────
+let lastPartySig = '';
 export function updateHUD(){
   $('#primo').textContent = fmt(state.primogems);
   $('#mora').textContent = fmt(state.mora);
   $('#books').textContent = fmt(state.books);
 
-  // 队伍栏
+  // 队伍栏：结构不变就不重建 DOM（避免每 120ms 重建 33 张 img）
   const bar = $('#partyBar');
   const active = state.active;
-  bar.innerHTML = '';
+  const sig = state.party.map(id=> id ? id + ':' + state.chars[id].level : '').join('|') + '#' + active;
+  if(sig !== lastPartySig){
+    lastPartySig = sig;
+    bar.innerHTML = '';
+    state.party.forEach((cid, i)=>{
+      if(!cid) return;
+      const def = CHAR_BY_ID[cid];
+      const row = el('div', 'pc' + (i===active?' on':''));
+      row.style.setProperty('--ec', col(def.elem));
+      row.innerHTML = `
+        <div class="ava">${portrait(cid, def.name)}<span class="ini">${def.name}</span></div>
+        <div class="meta">
+          <div class="nm"><span>${def.name}<i>Lv.${state.chars[cid].level}</i></span><span class="key">${i+1}</span></div>
+          <div class="hp"><i></i></div>
+          <div class="en"><i></i></div>
+        </div>`;
+      row.onclick = ()=> G.onSwitch?.(i);
+      bar.appendChild(row);
+    });
+  }
   state.party.forEach((cid, i)=>{
     if(!cid) return;
-    const def = CHAR_BY_ID[cid], cs = state.chars[cid], st = statsOf(cid);
-    const hp = hpOf(cid);
-    const en = clamp((G?.combat?.energy?.[cid] || 0) / def.burst.cost, 0, 1);
-    const row = el('div', 'pc' + (i===active?' on':''));
-    row.style.setProperty('--ec', col(def.elem));
-    row.innerHTML = `
-      <div class="ava">${portrait(cid, def.name)}<span class="ini">${def.name}</span></div>
-      <div class="meta">
-        <div class="nm"><span>${def.name}<i>Lv.${cs.level}</i></span><span class="key">${i+1}</span></div>
-        <div class="hp"><i style="width:${Math.round(hp*100)}%"></i></div>
-        <div class="en"><i style="width:${Math.round(en*100)}%"></i></div>
-      </div>`;
-    row.onclick = ()=> G.onSwitch?.(i);
-    bar.appendChild(row);
+    const row = bar.children[i];
+    if(!row) return;
+    const def = CHAR_BY_ID[cid];
+    const hpBar = row.querySelector?.('.hp i');
+    const enBar = row.querySelector?.('.en i');
+    if(hpBar) hpBar.style.width = Math.round(hpOf(cid)*100) + '%';
+    if(enBar) enBar.style.width = Math.round(clamp((G?.combat?.energy?.[cid] || 0) / def.burst.cost, 0, 1)*100) + '%';
   });
 
   // 任务
@@ -86,7 +100,10 @@ export function updateHUD(){
     qb.innerHTML = `<div class="qt">${q.act || '当前委托'}</div><div>${q.title} · ${q.text}</div>
       <div class="mini" style="margin-top:2px">进度 ${cur}/${need}　奖励 ${awardText(q.reward)}</div>`;
   } else {
-    qb.innerHTML = `<div class="qt">委托全部完成</div><div>风起之野暂时安宁。祈愿与探索仍可继续。</div>`;
+    const doneTxt = state.chapter === 2
+      ? '台地立回去了。第三颗钉子在墟海底下——待续。'
+      : '序章结束。去地图面板点「前往苍岩台地」继续主线。';
+    qb.innerHTML = `<div class="qt">委托全部完成</div><div>${doneTxt}</div>`;
   }
 
   // Boss 血条
@@ -124,7 +141,7 @@ export function updateHUD(){
 }
 
 // ── 面板 ─────────────────────────────────────────
-export function openPanel(name){
+export function openPanel(name, arg){
   currentPanel = name;
   const root = $('#overlayRoot');
   const wrap = el('div','overlay');
@@ -132,9 +149,9 @@ export function openPanel(name){
   wrap.appendChild(panel);
   root.innerHTML = ''; root.appendChild(wrap);
   const B = {
-    party: panelParty, wish: panelWish, bag: panelBag, map: panelMap, menu: panelMenu,
+    party: panelParty, wish: panelWish, bag: panelBag, map: panelMap, menu: panelMenu, char: panelChar,
   }[name];
-  if(B) B(panel);
+  if(B) B(panel, arg);
   panel.querySelectorAll('[data-close]').forEach(b=> b.onclick = closePanel);
 }
 
@@ -193,6 +210,8 @@ function panelParty(panel){
       prow.appendChild(b);
     }
     card.appendChild(prow);
+    card.style.cursor = 'pointer';
+    card.addEventListener('click', (e)=>{ if(e.target.tagName === 'BUTTON' || e.target.tagName === 'SELECT') return; openPanel('char', c.id); });
     wrap.appendChild(card);
   }
   panel.appendChild(wrap);
@@ -246,15 +265,19 @@ function panelWishRefresh(panel, body){
   host.appendChild(wrap);
 }
 
+let wishing = false;
 function doWish(bannerId, n, panel){
+  if(wishing) return;
+  wishing = true;
+  const finishWish = ()=>{ wishing = false; };
   const sus = el('div','wishsus','<div style="text-align:center"><div class="star"></div><div class="txt">祈 愿 中</div></div>');
   document.getElementById('app').appendChild(sus);
   sfx.ui();
   setTimeout(()=>{
     sus.remove();
     const res = pull(bannerId, n);
-    if(!res) return;
-    showResults(res, ()=>{ closePanel(); openPanel('wish'); updateHUD(); });
+    if(!res){ finishWish(); return; }
+    showResults(res, ()=>{ closePanel(); openPanel('wish'); updateHUD(); finishWish(); });
     updateHUD();
   }, 720);
 }
@@ -400,16 +423,40 @@ function panelMenu(panel){
     <div class="card">
       <div class="nm">存档与声音</div>
       <div class="mini">进度自动保存在本机浏览器，不上传任何数据。</div>
-      <div class="row" style="margin-top:8px;gap:8px">
+      <div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap">
         <button class="btn ghost" id="btnAudio" style="padding:6px 12px;font-size:12px">🔊 音效：开</button>
+        <button class="btn ghost" id="btnVolume" style="padding:6px 12px;font-size:12px">音量</button>
+        <button class="btn ghost" id="btnExport" style="padding:6px 12px;font-size:12px">导出存档</button>
+        <button class="btn ghost" id="btnImport" style="padding:6px 12px;font-size:12px">导入存档</button>
       </div>
     </div>`;
   panel.appendChild(box);
   const ab = panel.querySelector('#btnAudio');
   if(ab){
+    const label = ()=> audioOn() ? '🔊 音效：' + Math.round(audioVolume()*100/0.28*28/28*100/100*100) + '%' : '🔇 音效：关';
     ab.textContent = audioOn() ? '🔊 音效：开' : '🔇 音效：关';
-    ab.onclick = ()=>{ setAudio(!audioOn()); ab.textContent = audioOn() ? '🔊 音效：开' : '🔇 音效：关'; sfx.ui(); };
+    ab.onclick = ()=>{
+      if(audioOn()){ setAudio(false); ab.textContent = '🔇 音效：关'; }
+      else { setVolume(0.28); ab.textContent = '🔊 音效：开'; }
+      sfx.ui();
+    };
   }
+  const vb = panel.querySelector('#btnVolume');
+  if(vb){
+    vb.textContent = '音量：' + Math.round(audioVolume()/0.28*100) + '%';
+    vb.onclick = ()=>{
+      const steps = [0.08, 0.16, 0.28, 0.42];
+      const cur = audioVolume();
+      const next = steps[(steps.findIndex(v=>Math.abs(v-cur)<0.001)+1) % steps.length] ?? 0.28;
+      setVolume(next);
+      vb.textContent = '音量：' + Math.round(next/0.28*100) + '%';
+      sfx.ui();
+    };
+  }
+  const eb = panel.querySelector('#btnExport');
+  if(eb) eb.onclick = ()=> panelSave(panel, 'export');
+  const ib = panel.querySelector('#btnImport');
+  if(ib) ib.onclick = ()=> panelSave(panel, 'import');
   const row = el('div','row'); row.style.marginTop='12px'; row.style.gap='10px';
   const saveBtn = el('button','btn ghost','立即保存');
   saveBtn.onclick = ()=>{ save(); toast('已保存'); };
@@ -430,8 +477,12 @@ export function refreshIfOpen(){
 
 // ── 对话（打字机）─────────────────────────────────
 let dlgState = null;
+let dlgKeyHandler = null;
 export function dialogueOpen(){ return !!dlgState; }
 export function showDialogue(lines, onDone){
+  // 上一段对话（含未正常结束的）先彻底清掉，避免旧闭包抢当前会话
+  if(dlgKeyHandler){ window.removeEventListener('keydown', dlgKeyHandler); dlgKeyHandler = null; }
+  dlgState = null;
   closePanel();
   currentPanel = 'dialogue';
   const root = $('#overlayRoot');
@@ -448,7 +499,8 @@ export function showDialogue(lines, onDone){
   const whoEl = box.querySelector('#dlgWho');
   const titleEl = box.querySelector('#dlgTitle');
   const textEl = box.querySelector('#dlgText');
-  dlgState = { wrap };
+  const myState = { wrap };
+  dlgState = myState;
 
   const render = ()=>{
     const line = lines[i];
@@ -471,6 +523,7 @@ export function showDialogue(lines, onDone){
     }, 22);
   };
   const next = ()=>{
+    if(dlgState !== myState) return;
     if(typing){ clearInterval(timer); textEl.textContent = full; typing = false; return; }
     i++;
     if(i >= lines.length){ finish(); return; }
@@ -478,16 +531,98 @@ export function showDialogue(lines, onDone){
     sfx.ui();
   };
   const finish = ()=>{
+    if(dlgState !== myState) return;
     clearInterval(timer);
+    if(dlgKeyHandler){ window.removeEventListener('keydown', dlgKeyHandler); dlgKeyHandler = null; }
     dlgState = null; currentPanel = null;
     root.innerHTML = '';
     onDone?.();
   };
   wrap.onclick = next;
-  const keyHandler = (e)=>{
-    if(!dlgState) { window.removeEventListener('keydown', keyHandler); return; }
+  if(dlgKeyHandler) window.removeEventListener('keydown', dlgKeyHandler);
+  dlgKeyHandler = (e)=>{
+    if(!dlgState){ window.removeEventListener('keydown', dlgKeyHandler); dlgKeyHandler = null; return; }
     if(e.code === 'KeyF' || e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyJ'){ e.preventDefault(); next(); }
   };
-  window.addEventListener('keydown', keyHandler);
+  window.addEventListener('keydown', dlgKeyHandler);
   render();
+}
+
+
+// ── 角色详情 ──────────────────────────────────────
+function panelChar(panel, id){
+  panel.innerHTML = '';
+  const c = CHAR_BY_ID[id];
+  if(!c) { openPanel('party'); return; }
+  const cs = state.chars[id], st = statsOf(id);
+  head(panel, `${c.name} · ${c.title}`, `${'★'.repeat(c.rarity)}　${ELEMENTS[c.elem].name}属性　${c.weapon}`);
+  const wrap = el('div','grid'); wrap.style.gridTemplateColumns = 'minmax(160px,220px) 1fr'; wrap.style.gap = '14px';
+  const left = el('div');
+  left.innerHTML = `<div style="border-radius:16px;overflow:hidden;border:1px solid rgba(232,200,135,.3);background:rgba(10,18,32,.6)">
+      <img src="assets/portraits/${id}.svg" alt="${c.name}" style="width:100%;display:block">
+    </div>`;
+  const right = el('div');
+  right.innerHTML = `
+    <div class="stat"><span>等级</span><b>Lv.${cs.level} / ${levelCap(id)}</b></div>
+    <div class="stat"><span>命座</span><b>C${cs.cons}</b></div>
+    <div class="stat"><span>攻击力</span><b>${st.atk}</b></div>
+    <div class="stat"><span>生命值</span><b>${st.hp}</b></div>
+    <div class="stat"><span>防御力</span><b>${st.def}</b></div>
+    <div class="stat"><span>武器</span><b>${WEAPONS.find(w=>w.id===cs.weapon)?.name || '—'}</b></div>
+    <div class="card" style="margin-top:10px">
+      <div class="nm" style="color:${col(c.elem)}">元素战技 · ${c.skill.name}</div>
+      <div class="mini" style="line-height:1.7">${c.skill.desc}<br>倍率 ${Math.round(c.skill.mult*100)}%　冷却 ${c.skill.cd}s</div>
+      <div class="nm" style="color:${col(c.elem)};margin-top:8px">元素爆发 · ${c.burst.name}</div>
+      <div class="mini" style="line-height:1.7">${c.burst.desc}<br>倍率 ${Math.round(c.burst.mult*100)}%　能量 ${c.burst.cost}</div>
+    </div>`;
+  const acts = el('div','row'); acts.style.marginTop = '10px'; acts.style.gap = '8px';
+  const up = el('button','btn', `升级 Lv.${cs.level} → ${levelCap(id) > cs.level ? cs.level+1 : '满'}`);
+  up.disabled = !canLevel(id);
+  up.onclick = ()=>{ if(doLevel(id)){ sfx.levelup(); openPanel('char', id); updateHUD(); } };
+  const asc = el('button','btn ghost', `突破（上限 ${levelCap(id)}${cs.asc<6?' → '+[0,20,40,50,70,80,90][cs.asc+1]:''}）`);
+  asc.disabled = !canAscend(id);
+  asc.onclick = ()=>{ if(doAscend(id)){ sfx.levelup(); openPanel('char', id); updateHUD(); } };
+  const back = el('button','btn ghost','返回队伍');
+  back.onclick = ()=> openPanel('party');
+  acts.append(up, asc, back);
+  right.appendChild(acts);
+  wrap.append(left, right);
+  panel.appendChild(wrap);
+}
+
+
+// ── 存档导入导出 ──────────────────────────────────
+function panelSave(panel, mode){
+  panel.innerHTML = '';
+  head(panel, mode === 'export' ? '导出存档' : '导入存档',
+    mode === 'export' ? '复制下面这串文本，换设备时导入即可。' : '把之前导出的文本粘进来，点导入会覆盖当前进度。');
+  const ta = document.createElement('textarea');
+  ta.style.cssText = 'width:100%;height:160px;border-radius:12px;background:#0d1a2c;color:#dbe7f8;border:1px solid rgba(140,180,235,.25);padding:10px;font-size:11px;line-height:1.5';
+  ta.value = mode === 'export' ? JSON.stringify(state) : '';
+  panel.appendChild(ta);
+  const row = el('div','row'); row.style.marginTop = '10px'; row.style.gap = '8px';
+  if(mode === 'export'){
+    const copy = el('button','btn','复制');
+    copy.onclick = async ()=>{
+      try{ await navigator.clipboard.writeText(ta.value); toast('已复制存档'); }
+      catch(e){ ta.select(); document.execCommand?.('copy'); toast('已选中，请手动复制'); }
+    };
+    row.appendChild(copy);
+  } else {
+    const load = el('button','btn','导入并重启');
+    load.onclick = ()=>{
+      try{
+        const data = JSON.parse(ta.value);
+        if(!data || !data.chars) throw new Error('格式不对');
+        store.set(SAVE_KEY, data);
+        toast('导入成功，正在重启');
+        setTimeout(()=>location.reload(), 600);
+      }catch(e){ toast('导入失败：' + e.message); }
+    };
+    row.appendChild(load);
+  }
+  const back = el('button','btn ghost','返回设置');
+  back.onclick = ()=> openPanel('menu');
+  row.appendChild(back);
+  panel.appendChild(row);
 }

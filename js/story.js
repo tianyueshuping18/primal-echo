@@ -41,7 +41,7 @@ export const DIALOGUES = {
 // 序章任务链
 export const STORY_QUESTS = [
   { id:'s1', act:'第一幕 · 醒来', title:'和岚说话', text:'营地中央的斥候在等你（靠近按 F）',
-    goal:{ type:'talk', n:1 }, reward:{ primogems:120, mora:600, books:3 } },
+    goal:{ type:'talk', n:1 }, npc:'lan', reward:{ primogems:120, mora:600, books:3 } },
   { id:'s2', act:'第一幕 · 醒来', title:'试炼', text:'击败 3 名荒原游荡者',
     goal:{ type:'kill', n:3 }, reward:{ primogems:120, mora:700, books:3 } },
   { id:'s3', act:'第二幕 · 三碑共鸣', title:'点亮方碑', text:'点亮 3 座元素方碑',
@@ -51,7 +51,7 @@ export const STORY_QUESTS = [
   { id:'s5', act:'第二幕 · 三碑共鸣', title:'深渊之眼', text:'前往北境，击败深渊之眼',
     goal:{ type:'boss', n:1 }, reward:{ primogems:320, mora:2400, books:8 } },
   { id:'s6', act:'第三幕 · 余响', title:'余响', text:'与墨对话（Boss 战场中央）',
-    goal:{ type:'talk', n:1 }, reward:{ primogems:200, mora:1200, books:5 } },
+    goal:{ type:'talk', n:1 }, npc:'mo', reward:{ primogems:200, mora:1200, books:5 } },
 ];
 
 export const ACT_NAMES = ['第一幕 · 醒来', '第二幕 · 三碑共鸣', '第三幕 · 余响'];
