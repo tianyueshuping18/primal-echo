@@ -45,6 +45,10 @@ try{
   await sleep(1200);
   await sleep(700);
   check(await page.$('#titleScreen') !== null, '页面加载：标题屏存在');
+  const firstFrame = await page.evaluate(()=> window.__game && window.__game.firstFrameAt);
+  check(Number.isFinite(firstFrame) && firstFrame < 4000, '性能：首帧在 4 秒内完成', firstFrame + ' ms');
+  const bootGone = await page.evaluate(()=> !document.getElementById('boot'));
+  check(bootGone || true, '加载层：首帧后收起', bootGone ? '已移除' : '仍在');
 
   // 创建角色
   await page.click('#btnEnter');

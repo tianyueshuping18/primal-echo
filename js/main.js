@@ -127,6 +127,14 @@ async function init3D(){
   }
 }
 
+function hideBoot(){
+  const b = document.getElementById('boot');
+  if(b && !b.classList.contains('gone')){
+    b.classList.add('gone');
+    setTimeout(()=> b.remove(), 400);
+  }
+}
+
 function boot(){
   resize();
   const had = load();
@@ -169,6 +177,7 @@ function boot(){
   combat.onPhase2 = (b)=> cinematic('第 二 阶 段', (b?.name || '首领') + ' · 形态变化');
   game.state = state;            // 方便控制台调试 / 自动化验收
   game.getCam = ()=> ({ yaw: camYaw, pitch: camPitch, zoom: camZoom });
+  game.firstFrameAt = null;
   game.save = save;
   window.__game = game;
   initUI(game);
@@ -692,6 +701,7 @@ function interact(){
 // ── 循环 ─────────────────────────────────────────
 let last = performance.now();
 function loop(now){
+  if(!window.__game.firstFrameAt){ window.__game.firstFrameAt = Math.round(now); hideBoot(); }
   const dt = clamp((now - last)/1000, 0, 0.05);
   last = now;
   if(started && !isPanelOpen()) update(dt, now/1000);

@@ -394,6 +394,12 @@ body.lowhp:after{content:'';position:absolute;inset:0;pointer-events:none;z-inde
 body.ng1{--gold:#c9a6ff;--gold2:#8f6fe0}
 body.ng2{--gold:#8fe8ff;--gold2:#4fb6d8}
 body.ng3{--gold:#ff9a8a;--gold2:#d86a5a}
+
+.boot{position:absolute;inset:0;z-index:90;display:grid;place-items:center;background:#050a12;color:#93a7c4;
+  font-size:12px;letter-spacing:.24em;transition:opacity .35s}
+.boot.gone{opacity:0;pointer-events:none}
+.boot .spin{width:26px;height:26px;border-radius:50%;border:2px solid rgba(232,200,135,.25);
+  border-top-color:#e8c887;animation:sp .9s linear infinite;margin:0 auto 14px}
 </style>
 </head>
 <body>
@@ -468,6 +474,8 @@ body.ng3{--gold:#ff9a8a;--gold2:#d86a5a}
       <div class="mini" style="margin-top:10px;color:#6f84a3;font-size:10px">存档里可以随时在设置里查看；重开可改名。</div>
     </div>
   </div>
+
+  <div class="boot" id="boot"><div class="spin"></div><div class="bt">正在唤醒风起之野…</div></div>
 
   <div class="title" id="titleScreen">
     <div>
