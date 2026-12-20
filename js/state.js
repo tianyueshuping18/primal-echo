@@ -465,3 +465,25 @@ export function claimSide(goal){
   state.side[ch + ':' + goal.id] = Date.now();
   grant(goal.reward); save(); return goal.reward;
 }
+
+
+// ── 命座：C1–C6 的通用加成 ───────────────────────────
+export const CONSTELLATIONS = [
+  { lv:1, name:'初启', desc:'元素战技冷却 -10%', cdMul:0.10 },
+  { lv:2, name:'低语', desc:'元素爆发所需能量 -8', energy:-8 },
+  { lv:3, name:'回响', desc:'元素战技倍率 +12%', skillMul:0.12 },
+  { lv:4, name:'共鸣', desc:'暴击率 +5%', crit:0.05 },
+  { lv:5, name:'长夜', desc:'元素爆发倍率 +15%', burstMul:0.15 },
+  { lv:6, name:'终章', desc:'击败敌人时回复 6 点能量', onKillEnergy:6 },
+];
+export function consOf(id){ return Math.min(6, state.chars[id]?.cons || 0); }
+export function consBonus(id){
+  const b = { cdMul:0, energy:0, skillMul:0, burstMul:0, crit:0, onKillEnergy:0 };
+  const n = consOf(id);
+  for(const c of CONSTELLATIONS){
+    if(n >= c.lv){
+      for(const k of Object.keys(b)) if(c[k]) b[k] += c[k];
+    }
+  }
+  return b;
+}

@@ -119,6 +119,12 @@ for(let i=0;i<10;i++) st.addRefine(w0);
 assert(st.refineOf(w0) === 5, '精炼上限为 R5 (' + st.refineOf(w0) + ')');
 assert(st.addRefine(w0) === false, '满精炼后不再提升');
 
+// 命座加成
+state.chars[st.ownedChars()[0].id].cons = 6;
+const cb0 = st.consBonus(st.ownedChars()[0].id);
+assert(cb0.cdMul > 0 && cb0.skillMul > 0 && cb0.burstMul > 0, '命座：C6 提供冷却/倍率加成',
+  JSON.stringify(cb0));
+
 // 好感度
 const aid = st.activeId();
 const aff0 = st.affinityOf(aid);

@@ -3,7 +3,7 @@ import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE, ENE
 import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP, titleOf,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
-         talentOf, talentCost, canTalent, doTalent, talentMult, TALENT_CAP,
+         talentOf, talentCost, canTalent, doTalent, talentMult, TALENT_CAP, consOf, consBonus, CONSTELLATIONS,
          affinityOf, affinityBonus, giftCost, doGift, AFFINITY_CAP,
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';

@@ -1,7 +1,7 @@
 // ── 战斗：敌人 / 元素反应 / 技能 / 特效 ───────────────────────────
 import { ENEMIES, ELEMENTS, REACTIONS, CHAR_BY_ID } from './data.js';
 import { clamp, dist, randInt, pick, chance, rnd, toast, fmt } from './util.js';
-import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus, talentMult, addAffinity } from './state.js';
+import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus, talentMult, addAffinity, consBonus } from './state.js';
 import { sfx } from './audio.js';
 
 const ENEMY_RES = 0.1;
@@ -232,6 +232,8 @@ export class Combat {
     else if(chance(0.08)) state.materials.crystal = (state.materials.crystal || 0) + 1;
     state.stats.kills++;
     addAffinity(activeId(), 1);
+    const cb = consBonus(activeId());
+    if(cb.onKillEnergy) this.gainEnergy(activeId(), cb.onKillEnergy);
     const pr = noteProgress('kill');
     if(pr?.done) toast(`任务完成：${pr.quest.title}　${awardText(pr.reward)}`, 3000);
     if(e.boss){
@@ -321,7 +323,11 @@ export class Combat {
     const id = activeId(), def = activeDef(), st = statsOf(id);
     const key = id+'_skill';
     if((this.cd[key]||0) > 0) return false;
-    const sk = Object.assign({}, def.skill, { mult: def.skill.mult * talentMult(id, 'skill') });
+    const cbon = consBonus(id);
+    const sk = Object.assign({}, def.skill, {
+      mult: def.skill.mult * talentMult(id, 'skill') * (1 + cbon.skillMul),
+      cd: def.skill.cd * (1 - cbon.cdMul),
+    });
     for(const e of this.enemies){ if(!e.dead && dist(e, player) < (sk.radius||90)+e.r) this.addStagger(e, 0.22); }
     this.cd[key] = sk.cd;
     this.gainEnergy(id, sk.gain);
@@ -369,10 +375,14 @@ export class Combat {
 
   useBurst(player){
     const id = activeId(), def = activeDef(), st = statsOf(id);
-    const need = def.burst.cost;
+    const need = Math.max(20, def.burst.cost + (consBonus(id).energy || 0));
     if((this.energy[id]||0) < need) { toast(`元素能量不足（${Math.floor(this.energy[id]||0)}/${need}）`); return false; }
     this.energy[id] = 0;
-    const b = Object.assign({}, def.burst, { mult: def.burst.mult * talentMult(id, 'burst') });
+    const cbonB = consBonus(id);
+    const b = Object.assign({}, def.burst, {
+      mult: def.burst.mult * talentMult(id, 'burst') * (1 + cbonB.burstMul),
+      cost: Math.max(20, def.burst.cost + (cbonB.energy || 0)),
+    });
     this.invuln = 0.9;
     sfx.burst(def.elem);
     this.shake = Math.max(this.shake, 7);
