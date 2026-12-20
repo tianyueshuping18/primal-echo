@@ -7,6 +7,15 @@ import { state, load, save, newState, setActive, activeId, activeDef, statsOf, g
 import { initUI, updateHUD, openPanel, closePanel, isPanelOpen, showResults } from './ui.js';
 import { clamp, dist, lerp, toast, rnd, fmt, isTouch, $ } from './util.js';
 
+// 老浏览器 roundRect 兜底
+if(typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect){
+  CanvasRenderingContext2D.prototype.roundRect = function(x,y,w,h,r){
+    r = Math.min(typeof r === 'number' ? r : 0, w/2, h/2);
+    this.moveTo(x+r,y); this.arcTo(x+w,y,x+w,y+h,r); this.arcTo(x+w,y+h,x,y+h,r);
+    this.arcTo(x,y+h,x,y,r); this.arcTo(x,y,x+w,y,r); this.closePath(); return this;
+  };
+}
+
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0, DPR = Math.min(2, window.devicePixelRatio || 1);
@@ -26,6 +35,27 @@ function resize(){
   ctx.setTransform(DPR,0,0,DPR,0,0);
 }
 window.addEventListener('resize', resize);
+
+// ── 横屏优先 ─────────────────────────────────────
+let allowPortrait = false;
+try{ allowPortrait = sessionStorage.getItem('pe.allowPortrait') === '1'; }catch(e){}
+function isPortrait(){ return window.innerHeight > window.innerWidth * 1.02; }
+function checkOrient(){
+  document.body.classList.toggle('portrait', isTouch && isPortrait() && !allowPortrait);
+  resize();
+}
+window.addEventListener('orientationchange', ()=> setTimeout(checkOrient, 80));
+function tryLandscape(){
+  const el = document.documentElement;
+  const go = ()=>{
+    if(typeof screen !== 'undefined' && screen.orientation && screen.orientation.lock){
+      screen.orientation.lock('landscape').catch(()=>{});
+    }
+    checkOrient();
+  };
+  if(el.requestFullscreen) el.requestFullscreen().then(go).catch(go);
+  else go();
+}
 
 // ── 初始化 ───────────────────────────────────────
 function boot(){
@@ -415,5 +445,13 @@ document.getElementById('btnReset').onclick = ()=>{
     location.reload();
   }
 };
+document.getElementById('btnLandscape').onclick = ()=>{ tryLandscape(); };
+document.getElementById('btnStayPortrait').onclick = ()=>{
+  allowPortrait = true;
+  try{ sessionStorage.setItem('pe.allowPortrait','1'); }catch(e){}
+  checkOrient();
+  toast('已切换为竖屏布局（将就着玩）', 2000);
+};
 document.addEventListener('contextmenu', e=> e.preventDefault());
+checkOrient();
 boot();

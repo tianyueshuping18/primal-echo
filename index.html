@@ -6,7 +6,12 @@
 <meta name="theme-color" content="#0a1424">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>原初回响 · Primal Echo</title>
+<title>原初回响 · Primal Echo — 开放世界元素战斗</title>
+<meta name="description" content="纯浏览器开放世界元素战斗 RPG：七元素反应、实时动作战斗、角色养成与祈愿。无需下载，打开即玩。">
+<meta property="og:title" content="原初回响 · Primal Echo">
+<meta property="og:description" content="七元素反应 × 实时动作战斗 × 祈愿养成，打开浏览器即玩。">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='42' fill='%230f1d33' stroke='%23e8c887' stroke-width='6'/%3E%3Cpath d='M50 18 L58 44 L84 50 L58 56 L50 82 L42 56 L16 50 L42 44 Z' fill='%23e8c887'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -41,11 +46,11 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
   border-left:2px solid var(--gold);padding:6px 10px;border-radius:6px;line-height:1.5}
 .quest .qt{color:var(--gold);letter-spacing:.08em;font-size:11px}
 
-.partybar{position:absolute;left:calc(10px + env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:7px;pointer-events:auto}
-.pc{display:flex;align-items:center;gap:8px;background:rgba(8,16,28,.7);border:1px solid var(--line2);border-radius:12px;
-  padding:4px 8px 4px 4px;min-width:132px;transition:.15s;cursor:pointer}
-.pc.on{border-color:var(--gold);background:rgba(24,40,66,.92);transform:translateX(4px);box-shadow:0 0 0 1px rgba(232,200,135,.25)}
-.pc .ava{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:15px;font-weight:700;color:#08111e;
+.partybar{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(100px + env(safe-area-inset-top));display:flex;flex-direction:row;gap:6px;pointer-events:auto}
+.pc{display:flex;align-items:center;gap:6px;background:rgba(8,16,28,.7);border:1px solid var(--line2);border-radius:11px;
+  padding:3px 7px 3px 3px;width:104px;transition:.15s;cursor:pointer}
+.pc.on{border-color:var(--gold);background:rgba(24,40,66,.92);transform:translateY(3px);box-shadow:0 0 0 1px rgba(232,200,135,.25)}
+.pc .ava{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:14px;font-weight:700;color:#08111e;
   background:linear-gradient(135deg,var(--ec,#8fb6ff),#e9f3ff);box-shadow:inset 0 0 12px rgba(255,255,255,.45)}
 .pc .meta{flex:1;min-width:0}
 .pc .nm{font-size:11px;display:flex;justify-content:space-between;gap:6px;color:#e4eefc}
@@ -70,7 +75,7 @@ canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch
 .act .cdn{position:absolute;font-size:13px;font-weight:600;color:#fff;text-shadow:0 1px 4px #000}
 .act.ready.burst{box-shadow:0 0 18px rgba(255,214,120,.6),0 6px 18px rgba(0,0,0,.4)}
 
-.stick{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(190px + env(safe-area-inset-bottom));
+.stick{position:absolute;left:calc(18px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));
   width:112px;height:112px;border-radius:50%;border:1px solid rgba(160,190,230,.22);background:rgba(8,16,28,.28);
   pointer-events:auto;display:none;place-items:center}
 .stick .knob{width:46px;height:46px;border-radius:50%;background:radial-gradient(circle at 40% 35%,rgba(255,255,255,.65),rgba(120,160,220,.45));
@@ -172,6 +177,32 @@ body.touch .stick{display:grid}
 .spinner{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;display:inline-block;animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(1turn)}}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-thumb{background:rgba(232,200,135,.28);border-radius:3px}
+
+@media (max-height:460px){
+  .minimap-wrap{width:78px;height:78px}
+  .partybar{top:calc(86px + env(safe-area-inset-top))}
+  .pc{width:92px}
+  .act{width:46px;height:46px;font-size:13px}
+  .act.skill,.act.burst{width:54px;height:54px}
+  .act.small{width:36px;height:36px;font-size:10px}
+  .actions{gap:6px}
+  .stick{width:96px;height:96px;bottom:calc(14px + env(safe-area-inset-bottom))}
+  .stick .knob{width:40px;height:40px}
+  .quest{max-width:240px;font-size:11px;padding:4px 8px}
+}
+/* 竖屏提示 */
+.rotate{display:none;position:absolute;inset:0;z-index:75;place-items:center;text-align:center;padding:24px;
+  background:radial-gradient(circle at 50% 40%,rgba(30,52,84,.85),rgba(3,6,12,.97) 72%)}
+body.portrait .rotate{display:grid}
+.rotate .ph{width:64px;height:104px;border:3px solid var(--gold);border-radius:12px;margin:0 auto 18px;
+  animation:rot 2.4s ease-in-out infinite;position:relative}
+.rotate .ph:after{content:'';position:absolute;inset:8px;border-radius:6px;border:1px dashed rgba(232,200,135,.4)}
+@keyframes rot{0%,35%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+.rotate .rt{font-size:20px;color:var(--gold);letter-spacing:.18em;font-weight:700}
+.rotate .rd{color:#a9bdd8;font-size:12px;margin-top:10px;line-height:1.9;max-width:340px}
+.rotate .enter{margin-top:22px;display:inline-block;padding:12px 34px;border-radius:13px;cursor:pointer;
+  border:1px solid rgba(255,205,120,.55);background:linear-gradient(180deg,rgba(240,215,160,.96),rgba(184,142,80,.96));
+  color:#0a1220;font-weight:700;letter-spacing:.18em}
 </style>
 </head>
 <body>
@@ -206,6 +237,16 @@ body.touch .stick{display:grid}
   <div id="overlayRoot"></div>
   <div id="toast"></div>
 
+  <div class="rotate" id="rotateScreen">
+    <div>
+      <div class="ph"></div>
+      <div class="rt">请 横 屏 游 玩</div>
+      <div class="rd">本作按横屏设计：摇杆在左、技能在右。<br>横过来视野更宽，操作也更顺手。</div>
+      <div class="enter" id="btnLandscape">进 入 横 屏</div>
+      <div class="reset" id="btnStayPortrait" style="margin-top:12px;font-size:11px;color:#6f84a3;cursor:pointer">仍然竖屏继续</div>
+    </div>
+  </div>
+
   <div class="title" id="titleScreen">
     <div>
       <div class="logo">原初回响</div>
@@ -213,6 +254,7 @@ body.touch .stick{display:grid}
       <div class="desc">七个元素沉睡在「风起之野」。<br>祈愿唤来同行者，凭元素反应夺回被深渊侵蚀的土地。</div>
       <div class="enter" id="btnEnter">进 入 &nbsp;世 界</div>
       <div class="reset" id="btnReset">重新开始（清除存档）</div>
+      <div class="reset" style="margin-top:22px;opacity:.6;font-size:10px">同人风格练习作品 · 与任何商业作品无关 · 无统计无追踪</div>
     </div>
   </div>
 </div>
