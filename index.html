@@ -227,6 +227,32 @@ body.portrait .rotate{display:grid}
   animation:spin 1.2s linear;mix-blend-mode:screen;opacity:.8}
 @keyframes wb{0%{opacity:0;transform:scale(.4)}30%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.5)}}
 @keyframes spin{to{transform:rotate(40deg)}}
+
+/* Boss 血条 */
+.bossbar{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);
+  width:min(420px,62vw);text-align:center;pointer-events:none}
+.bossbar .bn{font-size:12px;letter-spacing:.22em;color:#e6d4ff;text-shadow:0 2px 8px rgba(0,0,0,.8);margin-bottom:4px}
+.bossbar .btrack{position:relative;height:9px;border-radius:5px;background:rgba(6,10,20,.8);border:1px solid rgba(180,150,255,.35);overflow:hidden}
+.bossbar .btrack i{display:block;height:100%;background:linear-gradient(90deg,#7b5cff,#c9a6ff);transition:width .18s}
+.bossbar .bphase{position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.45)}
+.bossbar .bstag{height:3px;margin-top:3px;border-radius:3px;background:rgba(6,10,20,.6);overflow:hidden}
+.bossbar .bstag i{display:block;height:100%;background:linear-gradient(90deg,#c9a15c,#ffe9b0);transition:width .12s}
+/* 地名横幅 */
+.locbanner{position:absolute;left:50%;top:26%;transform:translate(-50%,-8px);z-index:44;pointer-events:none;
+  font-size:clamp(18px,4.6vw,30px);letter-spacing:.36em;color:#fff3d8;opacity:0;
+  text-shadow:0 5px 24px rgba(0,0,0,.85),0 0 30px rgba(255,220,150,.35)}
+.locbanner.show{animation:locin 2.4s ease-out}
+@keyframes locin{0%{opacity:0;transform:translate(-50%,-16px) scale(.96)}
+  18%{opacity:1;transform:translate(-50%,0) scale(1)}
+  72%{opacity:1}100%{opacity:0;transform:translate(-50%,6px) scale(1.02)}}
+/* 抽卡悬念 */
+.wishsus{position:absolute;inset:0;z-index:42;display:grid;place-items:center;background:rgba(3,7,14,.92)}
+.wishsus .star{width:78px;height:78px;border-radius:50%;
+  background:radial-gradient(circle at 50% 45%,#fff6da,#e8c887 46%,rgba(232,200,135,0) 70%);
+  animation:sus 0.8s ease-in-out infinite}
+@keyframes sus{0%,100%{transform:scale(.86);opacity:.75}50%{transform:scale(1.06);opacity:1}}
+.wishsus .txt{margin-top:14px;color:#e8c887;letter-spacing:.3em;font-size:12px}
+/* 闪避残影由 canvas 绘制 */
 </style>
 </head>
 <body>
@@ -237,7 +263,12 @@ body.portrait .rotate{display:grid}
     <div class="hud-top">
       <div class="hud-left">
         <div class="minimap-wrap"><canvas id="minimap" width="224" height="224"></canvas><div class="loc" id="locName">风起之野</div></div>
-        <div class="quest" id="questBar"></div>
+        <div class="bossbar hidden" id="bossBar">
+      <div class="bn" id="bossName">深渊之眼</div>
+      <div class="btrack"><i id="bossHp"></i><span class="bphase"></span></div>
+      <div class="bstag"><i id="bossStag"></i></div>
+    </div>
+    <div class="quest" id="questBar"></div>
         <div class="partybar" id="partyBar"></div>
       </div>
       <div class="res">
@@ -261,6 +292,7 @@ body.portrait .rotate{display:grid}
   </div>
 
   <div id="overlayRoot"></div>
+  <div id="locBanner" class="locbanner"></div>
   <div id="toast"></div>
 
   <div class="rotate" id="rotateScreen">

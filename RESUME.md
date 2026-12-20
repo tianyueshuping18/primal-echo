@@ -1,0 +1,47 @@
+# RESUME · 原初回响（断点续跑说明书）
+
+> 任何一次新会话/压缩后：先读这个文件，再读 `git log --oneline | head -10`，然后从「下一步」继续。
+> 工程：`/root/workspace/games/primal-echo`　线上：https://tianyueshuping18.github.io/primal-echo/
+> 仓库：`tianyueshuping18/primal-echo`　Token：`/root/.dsh/github/token`（600，私有，勿外发）
+
+## 铁律
+1. 不提交 token、不把用户名/邮箱写进页面或 README。
+2. 公开提交作者固定 `Primal Echo <primal-echo@users.noreply.github.com>`。
+3. 每次改完必跑 `node test/smoke.mjs`，全绿才 push。
+4. 推送：`cd games/primal-echo && git add -A && git commit -m "…" && git push "https://x-access-token:$(cat /root/.dsh/github/token)@github.com/tianyueshuping18/primal-echo.git" main`
+5. 全部美术原创（程序化或自绘 SVG），不引入任何第三方商业素材。
+
+## 现状（按文件）
+- `index.html`：HUD（小地图/资源/Boss 血条/队伍栏/技能键/摇杆）、横屏优先 + 竖屏旋转提示、对话与抽卡样式、地名横幅。
+- `js/data.js`：8 元素、12 角色（lin lan sun yan ji you zhi ying chi mu jing tai）、9 敌人、反应表、双卡池、宝箱表。
+- `js/state.js`：存档 v3、队伍、等级/突破、任务进度（接 story.js 的 6 条序章任务）。
+- `js/world.js`：76×76 程序化岛屿、树/岩/水、POI（营地/锚点/方碑/宝箱/NPC/Boss）、小地图。
+- `js/combat.js`：实时战斗、10 种反应、顿帧/屏震/受击闪白/击退/失衡条/后台支援、Boss 二阶段、领域、投射物。
+- `js/gacha.js`：0.6% 基础、74 软保底、90 硬保底、四星 10 抽保底、50/50 大保底。
+- `js/ui.js`：HUD 刷新、队伍/祈愿/行囊/地图/设置面板、对话打字机、抽卡悬念与五星闪光。
+- `js/story.js`：序章三幕（岚/墨/研）、6 条任务、NPC 对话。
+- `js/audio.js`：WebAudio 程序化音效（命中/战技/爆发/祈愿/失衡）。
+- `test/harness.mjs` + `test/smoke.mjs`：无浏览器 DOM/Canvas 桩 + 25 条冒烟断言。
+
+## 已完成
+- [x] GitHub Device Flow 授权、仓库创建、Pages 上线、提交作者脱敏
+- [x] 横屏 HUD 重排、竖屏提示、roundRect 兜底
+- [x] 序章剧情/对话系统/任务链、12 角色、命中手感三件套、程序化音效
+- [x] Boss 血条（含失衡格）、地名横幅、抽卡悬念动画
+
+## 下一步（按顺序）
+1. [进行中] 接入子代理产出：`assets/`（立绘/图标）→ 队伍栏与祈愿卡；`js/story2.js`（第二章）→ 章节系统；`docs/balance.md` → 数值调参；`docs/qa.md` → 修 P0/P1。
+2. 章节系统：`state.chapter`（1/2），第二章地图换种子+配色+POI，锚点面板可跨章传送，任务链随章节切换。
+3. 立绘接入：队伍栏头像、角色卡、祈愿结果卡；`<img src="assets/portraits/x.svg">` 失败时回退文字头像。
+4. 手感补完：闪避残影、切人入场斩、击杀慢动作、区域首次进入镜头推近。
+5. 移动端实测清单：390×844 竖屏提示、860×420 横屏 HUD 不遮挡、1440×900 桌面。
+6. 每次 push 后 curl 验证 `index.html` 与全部 js 返回 200。
+
+## 已知坑
+- `world.draw` 依赖 cam 与视口尺寸；改 HUD 不要动 canvas 层级。
+- `combat.useBurst` 的 multi 用 setInterval，快速切人会重复触发，注意去重。
+- 竖屏只在触屏设备显示旋转提示（`isTouch && isPortrait`）。
+- 存档 key：`primal-echo.save.v3`，改结构要加迁移。
+
+## 子代理任务板
+task-1 美术 assets/ · task-2 数值 tools+docs/balance.md · task-3 剧情 js/story2.js · task-4 QA docs/qa.md

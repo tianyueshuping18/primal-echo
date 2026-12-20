@@ -1,7 +1,7 @@
 // ── 战斗：敌人 / 元素反应 / 技能 / 特效 ───────────────────────────
 import { ENEMIES, ELEMENTS, REACTIONS, CHAR_BY_ID } from './data.js';
 import { clamp, dist, randInt, pick, chance, rnd, toast, fmt } from './util.js';
-import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText } from './state.js';
+import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds } from './state.js';
 import { sfx } from './audio.js';
 
 const ENEMY_RES = 0.1;
@@ -89,7 +89,8 @@ export class Combat {
       if(rx.swirl){ this.swirl(e, e.aura, atk); }
       if(rx.crystal){ this.crystal(e); }
       if(rx.bloom){ this.explode(e.x, e.y, 58, 'dendro', atk*0.8, 0.8); }
-      if(label) this.pushNumber(e.x, e.y - e.r - 12, label, color, false, 0.85);
+      if(label){ this.pushNumber(e.x, e.y - e.r - 12, label, color, false, 0.85); sfx.reaction(label); }
+      this.shake = Math.max(this.shake, 3.4);
       e.aura = null; e.auraT = 0;
     } else if(elem !== 'none' && elem !== 'anemo' && elem !== 'geo'){
       e.aura = elem; e.auraT = 8;
@@ -99,6 +100,10 @@ export class Combat {
     dmg *= rnd(0.94, 1.06);
     dmg = Math.max(1, Math.round(dmg));
     e.hp -= dmg; e.hitFlash = 0.16;
+    const kb = (isCrit ? 90 : 46) / (e.boss ? 6 : 1);
+    e.kx = (e.kx || 0) + Math.cos(Math.atan2(e.y - (this.playerRef?.y ?? e.y), e.x - (this.playerRef?.x ?? e.x))) * kb;
+    e.ky = (e.ky || 0) + Math.sin(Math.atan2(e.y - (this.playerRef?.y ?? e.y), e.x - (this.playerRef?.x ?? e.x))) * kb;
+    e.stunT = Math.max(e.stunT || 0, isCrit ? 0.16 : 0.09);
     this.hitstop = Math.max(this.hitstop, isCrit ? 0.055 : 0.032);
     this.shake = Math.max(this.shake, isCrit ? 5 : 2.6);
     sfx.hit(elem, isCrit);
@@ -142,6 +147,7 @@ export class Combat {
     if(e.dead) return;
     e.dead = true;
     sfx.kill();
+    this.slowmo = 0.22;
     const d = ENEMIES[e.type];
     this.pushNumber(e.x, e.y - e.r - 20, '击败', '#b8f3c9', false, 1.1);
     for(let i=0;i<8;i++) this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:rnd(140,-140), vy:rnd(-40,-160), life:0.7, max:0.7, color:d.color });
@@ -190,6 +196,7 @@ export class Combat {
     const mult = (ranged ? 0.78 : 0.92) * (finisher ? 1.75 : 1);
     const dmg = this.hitEnemy(t, { atk: st.atk, mult, elem: def.elem === 'geo' || def.elem === 'anemo' ? def.elem : def.elem, src:'attack' });
     this.gainEnergy(id, 3);
+    if(finisher && t) this.addStagger(t, 0.3);
     this.effects.push({ kind:'bolt', x:player.x, y:player.y, x2:t.x, y2:t.y, color: ELEMENTS[def.elem].color, life:0.16, max:0.16 });
     return dmg;
   }
@@ -199,6 +206,7 @@ export class Combat {
     const key = id+'_skill';
     if((this.cd[key]||0) > 0) return false;
     const sk = def.skill;
+    for(const e of this.enemies){ if(!e.dead && dist(e, player) < (sk.radius||90)+e.r) this.addStagger(e, 0.22); }
     this.cd[key] = sk.cd;
     this.gainEnergy(id, sk.gain);
     sfx.skill(def.elem);
@@ -262,7 +270,7 @@ export class Combat {
     };
     if(b.type === 'field'){
       strike(b.mult*0.6);
-      this.fields.push({ x:player.x, y:player.y, r:b.radius, elem:def.elem, life:b.dur, max:b.dur, tick:b.tick, timer:0, atk:st.atk*0.6 });
+      this.fields.push({ x:player.x, y:player.y, r:b.radius, elem:def.elem, life:b.dur, max:b.dur, tick:b.tick, timer:0, atk:st.atk*0.6, heal: b.heal ? b.heal/5 : 0 });
     } else if(b.type === 'heal'){
       strike(b.mult);
       this.healParty(b.heal);
@@ -286,6 +294,21 @@ export class Combat {
       setHp(cid, Math.min(1, hpOf(cid) + frac));
     }
     this.pushNumber(this.playerRef?.x ?? 0, (this.playerRef?.y ?? 0)-40, '治疗', '#9df5b8', false, 1);
+  }
+
+  addStagger(e, amount){
+    if(!e || e.dead || (!e.boss && e.type !== 'golem' && e.type !== 'shaman')) return;
+    if(e.staggerLock > 0) return;
+    e.stagger = Math.min(1, (e.stagger||0) + amount);
+    if(e.stagger >= 1){
+      e.stagger = 0; e.staggerLock = 1; e.stunT = 2.4; e.res = -0.15;
+      this.ring(e.x, e.y, e.r + 34, '#ffe9b0', 0.7);
+      this.pushNumber(e.x, e.y - e.r - 26, '失衡！', '#ffe9b0', true, 1.1);
+      this.hitstop = Math.max(this.hitstop, 0.09);
+      this.shake = Math.max(this.shake, 7);
+      sfx.stagger();
+      setTimeout(()=>{ e.staggerLock = 0; e.res = ENEMY_RES; }, 2600);
+    }
   }
 
   gainEnergy(id, n){ this.energy[id] = Math.min(120, (this.energy[id]||0) + n); }
@@ -314,6 +337,16 @@ export class Combat {
       e.hitFlash = Math.max(0, e.hitFlash-dt);
       if(e.dotT > 0){ e.dotT -= dt; e.hp -= e.dot*dt; if(e.hp <= 0){ this.killEnemy(e); continue; } }
       e.wobble += dt*3;
+    if(e.kx || e.ky){
+      const nx = e.x + (e.kx||0)*dt, ny = e.y + (e.ky||0)*dt;
+      if(!this.world.blockedPx(nx, e.y)) e.x = nx;
+      if(!this.world.blockedPx(e.x, ny)) e.y = ny;
+      e.kx = (e.kx||0) * Math.pow(0.0015, dt);
+      e.ky = (e.ky||0) * Math.pow(0.0015, dt);
+      if(Math.abs(e.kx) < 1) e.kx = 0;
+      if(Math.abs(e.ky) < 1) e.ky = 0;
+    }
+    if(e.stunT > 0){ e.stunT -= dt; continue; }
       const d = dist(e, player);
       const aggro = e.boss ? 700 : 420;
       if(d > aggro){ continue; }
@@ -380,6 +413,23 @@ export class Combat {
     this.effects = this.effects.filter(f=>f.life>0);
     for(const n of this.numbers){ n.life -= dt; n.y += n.vy*dt; n.vy *= 0.92; }
     this.numbers = this.numbers.filter(n=>n.life>0);
+
+    // 后台角色自动支援攻击
+    this.offT = (this.offT || 0) - dt;
+    if(this.offT <= 0 && this.enemies.length){
+      this.offT = 2.2;
+      const aid = activeId();
+      for(const cid of partyIds()){
+        if(cid === aid) continue;
+        if(hpOf(cid) <= 0) continue;
+        const cd2 = CHAR_BY_ID[cid], st2 = statsOf(cid);
+        const tg = this.targetNear(player.x, player.y, 300);
+        if(!tg) continue;
+        this.effects.push({ kind:'bolt', x:player.x + rnd(24,-24), y:player.y + rnd(18,-18), x2:tg.x, y2:tg.y, color: ELEMENTS[cd2.elem].color, life:0.16, max:0.16 });
+        this.hitEnemy(tg, { atk: st2.atk, mult: 0.30, elem: cd2.elem, crit: 0.12 });
+        break;
+      }
+    }
 
     // 脱战回血
     const inCombat = this.enemies.some(e=>!e.dead && dist(e, player) < 320);
@@ -562,6 +612,11 @@ export class Combat {
         ctx.fillStyle='rgba(4,10,18,.72)'; ctx.fillRect(bx-1, by-1, w+2, e.boss?7:5);
         ctx.fillStyle = e.boss ? '#a173ff' : '#ff6b6b';
         ctx.fillRect(bx, by, w*clamp(e.hp/e.maxHp,0,1), e.boss?5:3);
+        if(e.boss || e.stagger > 0){
+          const sw = w, sy2 = by + (e.boss?7:6);
+          ctx.fillStyle='rgba(4,10,18,.72)'; ctx.fillRect(bx-1, sy2-1, sw+2, 4);
+          ctx.fillStyle='#ffd97a'; ctx.fillRect(bx, sy2, sw*(e.stagger||0), 2);
+        }
         if(e.boss){
           ctx.fillStyle='#e8d8ff'; ctx.font='600 11px system-ui'; ctx.textAlign='center';
           ctx.fillText(e.name, x, by-6); ctx.textAlign='left';

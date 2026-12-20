@@ -1,11 +1,11 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
 import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE } from './data.js';
-import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel,
+import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain,
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
 import { NPCS, ACT_NAMES } from './story.js';
-import { sfx } from './audio.js';
+import { sfx, setAudio, audioOn } from './audio.js';
 import { el, $, fmt, clamp, toast, isTouch } from './util.js';
 
 let G = null;
@@ -82,6 +82,18 @@ export function updateHUD(){
       <div class="mini" style="margin-top:2px">进度 ${cur}/${need}　奖励 ${awardText(q.reward)}</div>`;
   } else {
     qb.innerHTML = `<div class="qt">委托全部完成</div><div>风起之野暂时安宁。祈愿与探索仍可继续。</div>`;
+  }
+
+  // Boss 血条
+  const bb2 = $('#bossBar');
+  if(bb2){
+    const boss = G?.combat?.enemies?.find(e => e.boss && !e.dead);
+    bb2.classList.toggle('hidden', !boss);
+    if(boss){
+      $('#bossName').textContent = boss.name;
+      $('#bossHp').style.width = Math.round(Math.max(0, boss.hp/boss.maxHp)*100) + '%';
+      $('#bossStag').style.width = Math.round((boss.stagger||0)*100) + '%';
+    }
   }
 
   // 技能冷却
@@ -230,10 +242,16 @@ function panelWishRefresh(panel, body){
 }
 
 function doWish(bannerId, n, panel){
-  const res = pull(bannerId, n);
-  if(!res) return;
-  showResults(res, ()=>{ closePanel(); openPanel('wish'); updateHUD(); });
-  updateHUD();
+  const sus = el('div','wishsus','<div style="text-align:center"><div class="star"></div><div class="txt">祈 愿 中</div></div>');
+  document.getElementById('app').appendChild(sus);
+  sfx.ui();
+  setTimeout(()=>{
+    sus.remove();
+    const res = pull(bannerId, n);
+    if(!res) return;
+    showResults(res, ()=>{ closePanel(); openPanel('wish'); updateHUD(); });
+    updateHUD();
+  }, 720);
 }
 
 export function showResults(results, done){
@@ -320,6 +338,22 @@ function panelMap(panel){
     <span class="tag">🟣 深渊之眼</span><span class="tag">⚪ 元素方碑</span>`;
   panel.appendChild(legend);
 
+  // 章节移动
+  const ch = chain();
+  const qs = questList();
+  if(ch.index >= qs.length && G.switchChapter){
+    const target = state.chapter === 1 ? 2 : 1;
+    const b = el('button','btn', state.chapter === 1 ? '⇢ 前往苍岩台地（第二章）' : '⇠ 返回风起之野（序章）');
+    b.style.marginTop = '10px';
+    b.onclick = ()=>{ closePanel(); G.switchChapter(target); };
+    panel.appendChild(b);
+    const tip = el('div','mini', state.chapter === 1
+      ? '序章已完成。台地上的水在倒流，守碑人岑在等你。'
+      : '第二章已完成。第三颗钉子在墟海底下——待续。');
+    tip.style.cssText = 'margin-top:6px;color:#c8d8ee';
+    panel.appendChild(tip);
+  }
+
   const wps = G.world.pois.filter(p=>p.type==='waypoint');
   const list = el('div','grid'); list.style.marginTop='10px';
   for(const wp of wps){
@@ -332,7 +366,7 @@ function panelMap(panel){
 
 // 菜单
 function panelMenu(panel){
-  head(panel, '设置', '原初回响 · v1.0');
+  head(panel, '设置', `原初回响 · v1.1　${state.chapter === 2 ? '第二章 · 苍岩台地' : '序章 · 风起之野'}`);
   const box = el('div','grid');
   box.innerHTML = `
     <div class="card">
@@ -346,10 +380,29 @@ function panelMenu(panel){
       </div>
     </div>
     <div class="card">
-      <div class="nm">存档</div>
-      <div class="mini">自动保存于本机浏览器。</div>
+      <div class="nm">元素反应</div>
+      <div class="mini" style="line-height:1.85">
+        火+水 蒸发 ×1.5~1.7　火+冰 融化 ×1.6~1.9<br>
+        雷+冰 超导 ↓抗性　雷+水 感电 持续伤<br>
+        火+雷 超载 范围爆　风+任意 扩散<br>
+        岩+任意 结晶 护盾　草+水 绽放<br>
+        草+雷 激化 ×1.45　火+草 燃烧<br>
+        <span style="color:#9aa9bd">先手挂元素，再换人打反应，收益最高。</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="nm">存档与声音</div>
+      <div class="mini">进度自动保存在本机浏览器，不上传任何数据。</div>
+      <div class="row" style="margin-top:8px;gap:8px">
+        <button class="btn ghost" id="btnAudio" style="padding:6px 12px;font-size:12px">🔊 音效：开</button>
+      </div>
     </div>`;
   panel.appendChild(box);
+  const ab = panel.querySelector('#btnAudio');
+  if(ab){
+    ab.textContent = audioOn() ? '🔊 音效：开' : '🔇 音效：关';
+    ab.onclick = ()=>{ setAudio(!audioOn()); ab.textContent = audioOn() ? '🔊 音效：开' : '🔇 音效：关'; sfx.ui(); };
+  }
   const row = el('div','row'); row.style.marginTop='12px'; row.style.gap='10px';
   const saveBtn = el('button','btn ghost','立即保存');
   saveBtn.onclick = ()=>{ save(); toast('已保存'); };

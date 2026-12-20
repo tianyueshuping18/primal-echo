@@ -4,6 +4,15 @@ import { mulberry32, clamp, randInt, dist } from './util.js';
 
 export const T = { WATER:0, SAND:1, GRASS:2, STONE:3, TREE:4, ROCK:5 };
 
+export const THEMES = {
+  meadow: { name:'风起之野', water:'#15335a', sand:'#d8c79b',
+    grass:['#3c7448','#417c4d','#376b43','#45814f'], stone:['#5b6879','#647082','#556171'],
+    tree:'#2f6b3f', tree2:'#3d8a50', fog:'rgba(10,22,36,.0)', waterHi:0.86 },
+  crag: { name:'苍岩台地', water:'#1d2a38', sand:'#bfae8c',
+    grass:['#4a5a3c','#525f42','#445338','#5b6a47'], stone:['#6d6f78','#787a84','#61636c'],
+    tree:'#3d4a34', tree2:'#4c5a3f', fog:'rgba(30,20,10,.06)', waterHi:0.9 },
+};
+
 const COLORS = {
   [T.WATER]:['#15335a','#183a66','#122c50'],
   [T.SAND] :['#d8c79b','#cfbc8e','#e0d1a8'],
@@ -13,8 +22,19 @@ const COLORS = {
   [T.ROCK] :['#6c7889','#76828f'],
 };
 
+export const CHAPTER_MAP = {
+  1: { theme:'meadow', seed: MAP.seedDefault, name:'风起之野', boss:'深渊之眼',
+       npcs:[ { npc:'lan', name:'岚', dx:2, dy:-1 } ] },
+  2: { theme:'crag', seed: 778899, name:'苍岩台地', boss:'磐骸',
+       npcs:[ { npc:'cen', name:'岑', dx:2, dy:-1 }, { npc:'jin', name:'烬', dx:-3, dy:1 }, { npc:'hui', name:'洄', dx:0, dy:3 } ] },
+};
+
 export class World {
-  constructor(seed = MAP.seedDefault){
+  constructor(seed = MAP.seedDefault, theme = 'meadow', chapter = 1){
+    this.chapter = chapter;
+    this.cfg = CHAPTER_MAP[chapter] || CHAPTER_MAP[1];
+    this.theme = THEMES[theme] ? theme : 'meadow';
+    this.pal = THEMES[this.theme];
     this.seed = seed;
     this.w = MAP.w; this.h = MAP.h; this.ts = MAP.tile;
     this.rng = mulberry32(seed);
@@ -56,8 +76,9 @@ export class World {
       let e = n1(x,y)*0.62 + n2(x,y)*0.38;
       e = e*0.75 + radial*0.62 - 0.16;
       let t;
-      if(e < 0.26) t = T.WATER;
-      else if(e < 0.34) t = T.SAND;
+      const wLine = this.theme === 'crag' ? 0.22 : 0.26;
+      if(e < wLine) t = T.WATER;
+      else if(e < wLine + 0.08) t = T.SAND;
       else if(e < 0.60) t = T.GRASS;
       else if(e < 0.72) t = T.GRASS;
       else t = T.STONE;
@@ -71,8 +92,10 @@ export class World {
       const v = r();
       const nearWater = [this.tileAt(x+1,y),this.tileAt(x-1,y),this.tileAt(x,y+1),this.tileAt(x,y-1)].includes(T.WATER);
       if(nearWater) continue;
-      if(t === T.GRASS && v > 0.88) this.tiles[this.idx(x,y)] = T.TREE;
-      else if(t === T.STONE && v > 0.84) this.tiles[this.idx(x,y)] = T.ROCK;
+      const treeAt = this.theme === 'crag' ? 0.94 : 0.88;
+      const rockAt = this.theme === 'crag' ? 0.74 : 0.84;
+      if(t === T.GRASS && v > treeAt) this.tiles[this.idx(x,y)] = T.TREE;
+      else if(t === T.STONE && v > rockAt) this.tiles[this.idx(x,y)] = T.ROCK;
     }
     // 中央营地清场
     const midX = Math.floor(w/2), midY = Math.floor(h/2)+6;
@@ -119,11 +142,13 @@ export class World {
       P.push({ type:'chest', tx:s.x, ty:s.y, kind:k, name:CHEST_TABLE[k].name, id:'c'+n });
     });
     // NPC
-    P.push({ type:'npc', npc:'lan', tx:midX+2, ty:midY-1, name:'岚', id:'npc_lan' });
+    for(const n of (this.cfg.npcs || [])){
+      P.push({ type:'npc', npc:n.npc, tx:midX+n.dx, ty:midY+n.dy, name:n.name, id:'npc_'+n.npc });
+    }
     // 北境传送点 + Boss
     const bossY = Math.max(4, Math.round(midY - 26));
     P.push({ type:'waypoint', tx:midX, ty:bossY+7, name:'北境锚点', id:'wp1' });
-    P.push({ type:'boss', tx:midX, ty:bossY, name:'深渊之眼', id:'boss' });
+    P.push({ type:'boss', tx:midX, ty:bossY, name:this.cfg.boss, id:'boss' });
     P.push({ type:'npc', npc:'mo', tx:midX+3, ty:bossY+2, name:'墨', id:'npc_mo' });
     // 敌人营地
     const kindsMob = [
@@ -132,14 +157,27 @@ export class World {
       ['slime_dendro','wanderer','wanderer'],
       ['archer','shaman'],
       ['slime_pyro','slime_hydro','slime_dendro','shaman'],
-      ['wanderer','wanderer','archer'],
-      ['slime_hydro','shaman','slime_hydro'],
-      ['slime_dendro','archer','wanderer'],
+      ['wanderer','golem','archer'],
+      ['slime_hydro','shaman','golem'],
+      ['slime_dendro','archer','hound'],
     ];
     kindsMob.forEach((group,n)=>{
       const s = this.findSpot(midX, midY, 10, 29);
       S.push({ id:'g'+n, tx:s.x, ty:s.y, group, alive:true, respawnAt:0 });
     });
+  }
+
+  paletteFor(tt){
+    const p = this.pal;
+    switch(tt){
+      case T.WATER: return [p.water];
+      case T.SAND: return [p.sand, p.sand];
+      case T.GRASS: return p.grass;
+      case T.STONE: return p.stone;
+      case T.TREE: return p.grass;
+      case T.ROCK: return p.stone;
+      default: return p.grass;
+    }
   }
 
   blockedTile(tx,ty){
@@ -167,14 +205,14 @@ export class World {
     for(let ty=y0; ty<=y1; ty++){
       for(let tx=x0; tx<=x1; tx++){
         const tt = this.tiles[this.idx(tx,ty)];
-        const pal = COLORS[tt] || COLORS[T.GRASS];
+        const pal = this.paletteFor(tt);
         const hsh = ((tx*73856093) ^ (ty*19349663)) >>> 0;
         const sx = tx*ts - cam.x + vw/2, sy = ty*ts - cam.y + vh/2;
         if(tt === T.WATER){
           const w = Math.sin(t*1.1 + tx*0.7 + ty*0.9)*0.5+0.5;
-          ctx.fillStyle = pal[Math.floor(w*pal.length)%pal.length];
+          ctx.fillStyle = w > 0.66 ? this.pal.water : pal[0];
           ctx.fillRect(sx, sy, ts+1, ts+1);
-          if(w > 0.86){ ctx.fillStyle='rgba(190,230,255,.16)'; ctx.fillRect(sx+6, sy+ts*0.45, ts-12, 2); }
+          if(w > this.pal.waterHi){ ctx.fillStyle='rgba(190,230,255,.16)'; ctx.fillRect(sx+6, sy+ts*0.45, ts-12, 2); }
           continue;
         }
         ctx.fillStyle = pal[hsh % pal.length];
@@ -186,10 +224,10 @@ export class World {
         if(tt === T.TREE){
           ctx.fillStyle='rgba(0,0,0,.22)';
           ctx.beginPath(); ctx.ellipse(sx+ts/2, sy+ts*0.86, ts*0.34, ts*0.14, 0, 0, 7); ctx.fill();
-          ctx.fillStyle='#4a3524'; ctx.fillRect(sx+ts*0.44, sy+ts*0.52, ts*0.12, ts*0.3);
+          ctx.fillStyle='#3a2a1d'; ctx.fillRect(sx+ts*0.44, sy+ts*0.52, ts*0.12, ts*0.3);
           const r2 = ts*0.42;
-          ctx.fillStyle='#2f6b3f'; ctx.beginPath(); ctx.arc(sx+ts/2, sy+ts*0.42, r2, 0, 7); ctx.fill();
-          ctx.fillStyle='#3d8a50'; ctx.beginPath(); ctx.arc(sx+ts*0.42, sy+ts*0.34, r2*0.62, 0, 7); ctx.fill();
+          ctx.fillStyle=this.pal.tree; ctx.beginPath(); ctx.arc(sx+ts/2, sy+ts*0.42, r2, 0, 7); ctx.fill();
+          ctx.fillStyle=this.pal.tree2; ctx.beginPath(); ctx.arc(sx+ts*0.42, sy+ts*0.34, r2*0.62, 0, 7); ctx.fill();
           ctx.fillStyle='rgba(160,240,180,.22)'; ctx.beginPath(); ctx.arc(sx+ts*0.58, sy+ts*0.30, r2*0.36, 0, 7); ctx.fill();
         }
         if(tt === T.ROCK){
@@ -269,7 +307,10 @@ export class World {
   drawMinimap(ctx, player, size){
     const s = size / this.w;
     ctx.clearRect(0,0,size,size);
-    const mini = { [T.WATER]:'#12304f', [T.SAND]:'#8f8059', [T.GRASS]:'#315d3b', [T.STONE]:'#4a5665', [T.TREE]:'#24472e', [T.ROCK]:'#5b6675' };
+    const base = { [T.WATER]:'#12304f', [T.SAND]:'#8f8059', [T.GRASS]:'#315d3b', [T.STONE]:'#4a5665', [T.TREE]:'#24472e', [T.ROCK]:'#5b6675' };
+    const mini = this.theme === 'crag'
+      ? { [T.WATER]:'#16222e', [T.SAND]:'#7d6f52', [T.GRASS]:'#3b4a33', [T.STONE]:'#52555e', [T.TREE]:'#2b3327', [T.ROCK]:'#63656d' }
+      : base;
     for(let y=0;y<this.h;y+=1) for(let x=0;x<this.w;x+=1){
       ctx.fillStyle = mini[this.tiles[this.idx(x,y)]] || '#315d3b';
       ctx.fillRect(x*s, y*s, s+0.6, s+0.6);

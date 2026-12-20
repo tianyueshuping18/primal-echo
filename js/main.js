@@ -1,8 +1,9 @@
 // ── 主循环：场景 / 输入 / 相机 / 互动 ─────────────────────────────
-import { World, T } from './world.js';
+import { World, T, CHAPTER_MAP } from './world.js';
 import { Combat } from './combat.js';
 import { CHARS, CHAR_BY_ID, ELEMENTS, CHEST_TABLE } from './data.js';
-import { DIALOGUES } from './story.js';
+import { DIALOGUES as D1 } from './story.js';
+import { DIALOGUES as D2 } from './story2.js';
 import { sfx, unlockAudio } from './audio.js';
 import { state, load, save, newState, setActive, activeId, activeDef, statsOf, grant,
          hpOf, setHp, noteProgress, awardText, partyIds, curQuest } from './state.js';
@@ -28,6 +29,8 @@ const player = { x: 0, y: 0, r: 13, face: 0, speed: 196, stamina: 100, dashT: 0,
 const keys = new Set();
 let started = false, bossSpawned = false, lastSave = 0, hudT = 0, miniT = 0, promptPoi = null;
 const particles = [];
+const ghosts = [];
+let lastLocName = '';
 
 function resize(){
   W = window.innerWidth; H = window.innerHeight;
@@ -63,14 +66,7 @@ function tryLandscape(){
 function boot(){
   resize();
   const had = load();
-  world = new World(state.world.seed || state.seed);
-  combat = new Combat(world);
-  // 恢复世界状态
-  for(const p of world.pois){
-    if(p.type === 'chest') p.opened = state.world.opened.includes(p.id);
-    if(p.type === 'totem') p.lit = state.world.totems.includes(p.id);
-    if(p.type === 'boss')  p.dead = state.world.bossDead;
-  }
+  buildWorld(state.chapter || 1, true);
   // 玩家位置
   const camp = world.pois.find(p=>p.type==='camp');
   const cx = (camp.tx+0.5)*world.ts, cy = (camp.ty+0.5)*world.ts + 60;
@@ -78,16 +74,25 @@ function boot(){
     player.x = state.pos.x; player.y = state.pos.y;
   } else { player.x = cx; player.y = cy; }
   cam.x = player.x; cam.y = player.y;
-  combat.spawnPoint = { x: cx, y: cy };
 
   const game = {
     get world(){ return world }, get combat(){ return combat }, player,
-    onSwitch: (i)=>{ if(setActive(i)){ updateHUD(); toast('切换：'+CHAR_BY_ID[activeId()].name, 900); } },
+    onSwitch: (i)=>{
+      if(!setActive(i)) return;
+      updateHUD(); sfx.switchChar();
+      const def2 = activeDef();
+      combat.ring(player.x, player.y, 92, ELEMENTS[def2.elem].color, 0.32);
+      const near = combat.targetNear(player.x, player.y, 150);
+      if(near) combat.hitEnemy(near, { atk: statsOf(activeId()).atk, mult: 0.55, elem: def2.elem });
+      toast('切换：'+CHAR_BY_ID[activeId()].name, 900);
+    },
     onAttack: ()=> doAttack(),
     onSkill:  ()=> doSkill(),
     onBurst:  ()=> doBurst(),
     onInteract: ()=> interact(),
     teleport: (wp)=>{ player.x = (wp.tx+0.5)*world.ts; player.y = (wp.ty+0.5)*world.ts + 24; healAll(); },
+    switchChapter,
+    get chapter(){ return state.chapter },
   };
   window.__game = game;
   initUI(game);
@@ -100,6 +105,40 @@ function boot(){
   }
   document.addEventListener('visibilitychange', ()=>{ if(document.hidden) persist(); });
   window.addEventListener('beforeunload', persist);
+}
+
+function buildWorld(chapter, keepPos){
+  const cfg = CHAPTER_MAP[chapter] || CHAPTER_MAP[1];
+  world = new World(cfg.seed, cfg.theme, chapter);
+  const ws = state.worlds[chapter] || (state.worlds[chapter] = { opened:[], totems:[], bossDead:false });
+  state.world = ws;
+  for(const p of world.pois){
+    if(p.type === 'chest') p.opened = ws.opened.includes(p.id);
+    if(p.type === 'totem') p.lit = ws.totems.includes(p.id);
+    if(p.type === 'boss')  p.dead = ws.bossDead;
+  }
+  combat = new Combat(world);
+  const camp = world.pois.find(p=>p.type==='camp');
+  const cx = (camp.tx+0.5)*world.ts, cy = (camp.ty+0.5)*world.ts + 60;
+  combat.spawnPoint = { x: cx, y: cy };
+  bossSpawned = !!ws.bossDead;
+  if(!keepPos){
+    player.x = cx; player.y = cy;
+    cam.x = cx; cam.y = cy;
+    lastLocName = '';
+  }
+}
+
+function switchChapter(n){
+  if(n === state.chapter) return;
+  state.worlds[state.chapter] = state.world;
+  state.chapter = n;
+  state.flags = state.flags || {};
+  save();
+  buildWorld(n, false);
+  persist();
+  updateHUD();
+  toast(n === 2 ? '抵达苍岩台地' : '回到风起之野', 2200);
 }
 
 function persist(){
@@ -219,18 +258,31 @@ function nearestPoi(){
   return best;
 }
 function talkTo(p){
-  const qi = state.quest.index;
+  const ch = state.chains[state.chapter] || { index:0 };
+  const qi = ch.index;
+  const D = state.chapter === 2 ? D2 : D1;
   let lines = null;
-  if(p.npc === 'lan'){
-    if(qi === 0)      lines = DIALOGUES.intro;
+  if(state.chapter === 1 && p.npc === 'lan'){
+    if(qi === 0)      lines = D1.intro;
     else if(qi === 1) lines = [{ who:'lan', text:'荒原上的游荡者，别客气——它们先动的手。' }];
-    else if(qi === 2) lines = DIALOGUES.afterKill;
-    else if(qi === 3) lines = DIALOGUES.totemsDone;
+    else if(qi === 2) lines = D1.afterKill;
+    else if(qi === 3) lines = D1.totemsDone;
     else if(qi === 4) lines = [{ who:'lan', text:'北境那边，裂界正开着口子。去吧，我在营地守着灯。' }];
     else              lines = [{ who:'lan', text:'风把你的名字带到很远的地方去了。' }];
+  } else if(state.chapter === 2 && p.npc === 'cen'){
+    if(qi === 0)      lines = D2.intro;
+    else if(qi === 1) lines = [{ who:'cen', text:'台地上的东西在乱走。清掉它们，我才看得清碑。' }];
+    else if(qi === 2) lines = [{ who:'cen', text:'井枯了，粮也快没了。开几个箱子，别空手回来。' }];
+    else if(qi === 3) lines = D2.midway;
+    else if(qi === 4) lines = [{ who:'cen', text:'碑下压着东西，它会咬人。去吧，我在这儿看着石头。' }];
+    else              lines = [{ who:'cen', text:'石头立回去了。台地今晚会安静一点。' }];
   } else if(p.npc === 'mo'){
-    if(state.world.bossDead) lines = DIALOGUES.afterBoss;
-    else lines = [{ who:'mo', text:'……还没到时候。先把那颗眼摘了再来。' }];
+    if(state.world.bossDead) lines = D.afterBoss;
+    else lines = [{ who:'mo', text:'……还没到时候。先把拦路的那东西挪开。' }];
+  } else if(state.chapter === 2 && (p.npc === 'jin' || p.npc === 'hui')){
+    lines = p.npc === 'jin'
+      ? [{ who:'jin', text:'窑火不认石头，只认耐心。你打怪的时候，我在烧下一批砖。' }]
+      : [{ who:'hui', text:'水还在往上走。你要是听见地底下有滴水声，别回头。' }];
   }
   if(!lines) return;
   showDialogue(lines, ()=>{
@@ -289,6 +341,7 @@ function loop(now){
 
 function update(dt, t){
   if(combat.hitstop > 0) dt *= 0.28;
+  if(combat.slowmo > 0){ combat.slowmo -= dt; dt *= 0.4; }
   // 移动
   let mx = 0, my = 0;
   if(keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
@@ -323,6 +376,7 @@ function update(dt, t){
     }
   }
   player.atkCd = Math.max(0, player.atkCd - dt);
+  if(player.dashT > 0 && Math.random() < 0.9) ghosts.push({ x: player.x, y: player.y, life: 0.26, max: 0.26, face: player.face });
 
   // 相机
   cam.x = lerp(cam.x, player.x, Math.min(1, dt*7));
@@ -342,7 +396,7 @@ function update(dt, t){
       bossSpawned = true;
       combat.spawnBoss(bp);
       sfx.boss();
-      showDialogue(DIALOGUES.bossIntro);
+      showDialogue(state.chapter === 2 ? D2.bossIntro : D1.bossIntro);
     }
   }
   if(bp && !state.world.bossDead && !combat.enemies.some(e=>e.boss)){
@@ -350,12 +404,16 @@ function update(dt, t){
     if(Math.hypot(bx-player.x, by-player.y) > 900) bossSpawned = false;
   }
 
+  // 地名横幅
+  const ln = locName();
+  if(ln !== lastLocName){ lastLocName = ln; showLocBanner(ln); }
+
   // NPC 任务标记
   const q = curQuest();
   for(const p of world.pois){
     if(p.type !== 'npc') continue;
-    if(p.npc === 'lan') p.marker = q?.goal.type === 'talk' && state.quest.index === 0;
     if(p.npc === 'mo')  p.marker = state.world.bossDead && q?.goal.type === 'talk';
+    else p.marker = q?.goal.type === 'talk' && (state.chains[state.chapter]?.index === 0);
   }
 
   // 交互提示
@@ -366,6 +424,8 @@ function update(dt, t){
     particles.push({ x: cam.x + rnd(W/2,-W/2), y: cam.y + rnd(H/2,-H/2), vy: rnd(-8,-22), life: rnd(4,2), max:4, r: rnd(1.8,0.8) });
   }
   for(const p of particles){ p.y += p.vy*dt; p.life -= dt; }
+  for(const g of ghosts) g.life -= dt;
+  for(let i=ghosts.length-1;i>=0;i--) if(ghosts[i].life <= 0) ghosts.splice(i,1);
   for(let i=particles.length-1;i>=0;i--) if(particles[i].life <= 0) particles.splice(i,1);
 
   // HUD 与地图节流
@@ -373,6 +433,15 @@ function update(dt, t){
   if(hudT > 0.12){ hudT = 0; updateHUD(); }
   if(miniT > 0.35){ miniT = 0; drawMini(); }
   if(t - lastSave > 6){ lastSave = t; persist(); }
+}
+
+function showLocBanner(name){
+  const b = document.getElementById('locBanner');
+  if(!b) return;
+  b.textContent = name;
+  b.classList.remove('show');
+  void b.offsetWidth;
+  b.classList.add('show');
 }
 
 function drawMini(){
@@ -384,7 +453,8 @@ function drawMini(){
 }
 function locName(){
   const t = world.tileAt(Math.floor(player.x/world.ts), Math.floor(player.y/world.ts));
-  let base = t === T.STONE ? '苍岩台地' : t === T.SAND ? '风起营地' : '风起之野';
+  const home = state.chapter === 2 ? '苍岩台地' : '风起之野';
+  let base = t === T.STONE ? (state.chapter === 2 ? '石心之阶' : '苍岩台地') : t === T.SAND ? (state.chapter === 2 ? '台地营地' : '风起营地') : home;
   const b = world.pois.find(p=>p.type==='boss');
   if(b && Math.hypot((b.tx+0.5)*world.ts - player.x, (b.ty+0.5)*world.ts - player.y) < 400) base = '深渊裂界';
   return base;
@@ -467,6 +537,15 @@ function drawPlayer(t){
   const bob = player.moving ? Math.sin(player.anim)*2.4 : Math.sin(t*2)*1.2;
   ctx.save();
   ctx.translate(x, y);
+
+  // 残影
+  for(const g of ghosts){
+    const a = clamp(g.life/g.max, 0, 1);
+    ctx.globalAlpha = a*0.35;
+    ctx.fillStyle = ELEMENTS[def.elem].color;
+    ctx.beginPath(); ctx.ellipse(g.x - cam.x + W/2, g.y - cam.y + H/2 - 4, 8, 13, 0, 0, 7); ctx.fill();
+    ctx.globalAlpha = 1;
+  }
 
   // 影子
   ctx.fillStyle = 'rgba(0,0,0,.34)';

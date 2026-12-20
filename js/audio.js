@@ -95,5 +95,14 @@ export const sfx = {
   switchChar(){ tone({ freq: 540, type:'sine', dur:0.1, gain:0.1, slide: 120 }); },
   levelup(){ [392,523,659].forEach((f,i)=> tone({ freq:f, type:'triangle', dur:0.26, gain:0.15, delay:i*0.08 })); },
   boss(){ tone({ freq: 90, type:'sawtooth', dur: 0.9, gain: 0.24, slide: -30 }); noise({ dur: 0.8, gain: 0.12, filter: 300 }); },
+  reaction(name=''){
+    const f = 500 + Math.random()*180;
+    tone({ freq: f, type:'triangle', dur: 0.22, gain: 0.16, slide: 320 });
+    tone({ freq: f*1.5, type:'sine', dur: 0.18, gain: 0.1, delay: 0.04 });
+  },
+  stagger(){
+    tone({ freq: 180, type:'square', dur: 0.35, gain: 0.2, slide: -60 });
+    noise({ dur: 0.3, gain: 0.14, filter: 900 });
+  },
   step(){ if(Math.random()<0.5) noise({ dur: 0.05, gain: 0.05, filter: 380 }); },
 };

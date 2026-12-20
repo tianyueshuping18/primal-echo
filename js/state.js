@@ -1,6 +1,7 @@
 // ── 存档 / 进度 ───────────────────────────────────────────────────
 import { CHARS, CHAR_BY_ID, WEAPONS, ASCEND_CAP } from './data.js';
 import { STORY_QUESTS } from './story.js';
+import { STORY_QUESTS as STORY2_QUESTS } from './story2.js';
 import { store, clamp, toast, fmt } from './util.js';
 
 export const SAVE_KEY = 'primal-echo.save.v3';
@@ -17,7 +18,7 @@ export function newState(seed=20261220){
   chars.ji.owned = true;
   chars.lin.weapon = 'w1';
   return {
-    v:3, seed,
+    v:3, seed, chapter: 1,
     primogems: 320, mora: 1200, books: 6, stella: 0,
     chars,
     party: ['lin','ji',null,null],
@@ -26,6 +27,8 @@ export function newState(seed=20261220){
     world: { opened: [], totems: [], cleared: [], bossDead: false, waypoints: [], seed },
     pity: { limited: 0, standard: 0, four: 0, guaranteed: false, total: 0 },
     quest: { index: 0, progress: {} },
+    chains: { 1: { index: 0, progress: {} }, 2: { index: 0, progress: {} } },
+    worlds: { 1: null, 2: null },
     stats: { kills: 0, chests: 0, wishes: 0, deaths: 0 },
     flags: { introSeen: false },
   };
@@ -43,6 +46,12 @@ export function load(){
   state.pity = Object.assign(base.pity, raw.pity || {});
   state.world = Object.assign(base.world, raw.world || {});
   state.quest = Object.assign(base.quest, raw.quest || {});
+  state.chains = Object.assign(base.chains, raw.chains || {});
+  if(!state.chains[1] || typeof state.chains[1].index !== 'number') state.chains[1] = { index: state.quest.index||0, progress: state.quest.progress||{} };
+  if(!state.chains[2]) state.chains[2] = { index:0, progress:{} };
+  state.worlds = Object.assign(base.worlds, raw.worlds || {});
+  state.chapter = raw.chapter === 2 ? 2 : 1;
+  if(!state.worlds[state.chapter]) state.worlds[state.chapter] = { opened:[], totems:[], bossDead:false };
   state.stats = Object.assign(base.stats, raw.stats || {});
   if(!Array.isArray(state.party) || state.party.length !== 4) state.party = ['lin','ji',null,null];
   state.party = state.party.map(id => (id && state.chars[id]?.owned) ? id : null);
@@ -126,24 +135,30 @@ export function awardText({primogems=0, mora=0, books=0}){
 }
 
 // ── 任务 ───────────────────────────────────────────────
-export const curQuest = () => STORY_QUESTS[state.quest.index] || null;
+export function chain(){
+  if(!state.chains[state.chapter]) state.chains[state.chapter] = { index:0, progress:{} };
+  return state.chains[state.chapter];
+}
+export const questList = () => state.chapter === 2 ? STORY2_QUESTS : STORY_QUESTS;
+export const curQuest = () => questList()[chain().index] || null;
 export function questProgress(){
   const q = curQuest(); if(!q) return { cur:0, need:0 };
-  const cur = state.quest.progress[q.id] || 0;
+  const cur = chain().progress[q.id] || 0;
   return { cur: Math.min(cur, q.goal.n), need: q.goal.n };
 }
 export function noteProgress(type, n=1){
   const q = curQuest(); if(!q || q.goal.type !== type) return null;
-  state.quest.progress[q.id] = (state.quest.progress[q.id] || 0) + n;
-  if(state.quest.progress[q.id] >= q.goal.n){
+  const ch = chain();
+  ch.progress[q.id] = (ch.progress[q.id] || 0) + n;
+  if(ch.progress[q.id] >= q.goal.n){
     const r = q.reward;
     grant(r);
-    state.quest.index++;
+    ch.index++;
     save();
     return { done:true, quest:q, reward:r };
   }
   save();
-  return { done:false, quest:q, cur:state.quest.progress[q.id], need:q.goal.n };
+  return { done:false, quest:q, cur:ch.progress[q.id], need:q.goal.n };
 }
 
 // ── 队伍编成 ───────────────────────────────────────────
