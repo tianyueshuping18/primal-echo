@@ -177,6 +177,7 @@ export class Combat {
     this.ring(enemy.x, enemy.y, 110, ELEMENTS[auraElem].color, 0.4);
   }
   crystal(enemy){
+    this.shieldSource = 'crystal';
     this.ring(enemy.x, enemy.y, 46, '#ffcf5c', 0.5);
     this.shieldAdd = Math.min(0.6, (this.shieldAdd||0) + 0.12);
     this.playerShield = Math.min(0.5, (this.playerShield||0) + 0.07);
@@ -340,6 +341,7 @@ export class Combat {
         break;
       }
       case 'shield':
+        this.shieldSource = 'geo';
         this.playerShield = Math.min(0.6, (this.playerShield||0) + sk.shield);
         hitAll(sk.radius, sk.mult, def.elem);
         break;

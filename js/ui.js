@@ -80,6 +80,7 @@ export function updateHUD(){
           <div class="nm"><span>${def.name}<i>Lv.${state.chars[cid].level}</i></span><span class="key">${i+1}</span></div>
           <div class="hp"><i></i></div>
           <div class="en"><i></i></div>
+          <span class="shield" style="display:none">🛡</span>
         </div>`;
       row.onclick = ()=> G.onSwitch?.(i);
       bar.appendChild(row);
@@ -92,6 +93,12 @@ export function updateHUD(){
     const def = CHAR_BY_ID[cid];
     const hpBar = row.querySelector?.('.hp i');
     const enBar = row.querySelector?.('.en i');
+    const shieldDot = row.querySelector?.('.shield');
+    if(shieldDot){
+      const sh = i === state.active ? (G?.combat?.playerShield || 0) : 0;
+      shieldDot.style.display = sh > 0.01 ? 'block' : 'none';
+      shieldDot.style.opacity = String(Math.min(1, 0.35 + sh * 1.2));
+    }
     if(hpBar) hpBar.style.width = Math.round(hpOf(cid)*100) + '%';
     if(enBar) enBar.style.width = Math.round(clamp((G?.combat?.energy?.[cid] || 0) / def.burst.cost, 0, 1)*100) + '%';
   });

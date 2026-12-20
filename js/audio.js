@@ -8,7 +8,12 @@ function ctx(){
     ac = new AC();
     master = ac.createGain();
     master.gain.value = volume;
-    master.connect(ac.destination);
+    // 限幅器：多音效叠加时不爆音
+    const comp = ac.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4;
+    comp.attack.value = 0.004; comp.release.value = 0.16;
+    master.connect(comp);
+    comp.connect(ac.destination);
   }
   if(ac.state === 'suspended') ac.resume();
   return ac;
