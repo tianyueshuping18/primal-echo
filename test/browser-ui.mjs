@@ -114,6 +114,23 @@ try{
   check(resultCards >= 10, '祈愿：十连结果卡渲染', 'cards=' + resultCards);
   await page.screenshot({ path: OUT + '/09-wish.png' });
 
+  // 离线首屏：等 Service Worker 接管后断网重载
+  await page.evaluate(async ()=>{
+    if('serviceWorker' in navigator){
+      await navigator.serviceWorker.ready.catch(()=>{});
+      await new Promise(r=> setTimeout(r, 800));
+    }
+  });
+  await page.setOfflineMode(true);
+  let offlineOk = false;
+  try{
+    await page.reload({ waitUntil: 'domcontentloaded', timeout: 15000 });
+    await sleep(1500);
+    offlineOk = await page.evaluate(()=> !!document.getElementById('titleScreen') && !!window.__game);
+  }catch(e){ offlineOk = false; }
+  check(offlineOk, '离线：断网仍能进入标题屏并启动游戏');
+  await page.setOfflineMode(false);
+
   check(errors.length === 0, '全程控制台零报错', errors.slice(0,3).join(' | '));
 } finally {
   await browser.close();

@@ -516,6 +516,11 @@ body.ng3{--gold:#ff9a8a;--gold2:#d86a5a}
 if('serviceWorker' in navigator && location.protocol.startsWith('http')){
   window.addEventListener('load', function(){
     navigator.serviceWorker.register('./sw.js').catch(function(){});
+    navigator.serviceWorker.addEventListener('message', function(ev){
+      if(ev.data && ev.data.type === 'sw-updated' && navigator.serviceWorker.controller){
+        try{ window.__dshSwUpdated = true; }catch(e){}
+      }
+    });
   });
 }
 </script>
