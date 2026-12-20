@@ -135,6 +135,21 @@ check(!!gate, '机关：秘境门存在');
 check(gate.open === true, '机关：三石同亮后门开启');
 check(G.world.pois.some(p=>p.id==='gate-chest'), '机关：门后生成华丽宝箱');
 
+// ── 秘境精英房 ──────────────────────────────────
+const gate2 = G.world.pois.find(p=>p.type==='gate');
+player.x = (gate2.tx+0.5)*G.world.ts; player.y = (gate2.ty+0.5)*G.world.ts + 8;
+frame(3); pressF(); frame(4);
+check(G.combat.enemies.filter(e=>!e.prop).length >= 3, '秘境：进入后出现精英守卫',
+  'enemies=' + G.combat.enemies.filter(e=>!e.prop).length);
+for(let i=0;i<60;i++){
+  const alive = G.combat.enemies.filter(e=>!e.dead && !e.prop);
+  if(!alive.length) break;
+  for(const e of alive) G.combat.hitEnemy(e, { atk: 99999, mult: 1, elem:'none', crit:0 });
+  frame(6);
+}
+frame(10);
+check(state.world.chamberCleared === true, '秘境：清空后记录通关');
+
 // ── 支线目标 ────────────────────────────────────
 const { SIDE_GOALS, claimSide } = S;
 S.state.counters[S.state.chapter] = { kill: 20, totem: 3, chest: 8, boss: 1, talk: {} };

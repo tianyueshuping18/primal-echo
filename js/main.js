@@ -39,6 +39,7 @@ const ghosts = [];
 const ripples = [];
 let lastLocName = '';
 const trial = { active:false, wave:0, gap:0, back:{ x:0, y:0 } };
+const chamber = { active:false, back:{ x:0, y:0 } };
 
 function resize(){
   W = window.innerWidth; H = window.innerHeight;
@@ -222,6 +223,35 @@ function startTrial(){
   combat.reset();
   toast('深渊回廊：坚持到最后的波次', 2600);
   updateHUD();
+}
+
+function startChamber(){
+  if(chamber.active || state.world.chamberCleared) return;
+  const boss = world.pois.find(p=>p.type==='boss');
+  chamber.back = { x: player.x, y: player.y };
+  chamber.active = true;
+  if(boss){ player.x = (boss.tx+0.5)*world.ts; player.y = (boss.ty+0.5)*world.ts + 200; }
+  combat.reset();
+  const types = ['golem','shaman','golem'];
+  types.forEach((t, i)=>{
+    const a = (i/types.length)*Math.PI*2;
+    const e = combat.spawnEnemy(t, player.x + Math.cos(a)*120, player.y + Math.sin(a)*120);
+    if(e){ e.maxHp = Math.round(e.maxHp*1.6); e.hp = e.maxHp; e.atk = Math.round(e.atk*1.2); e.elite = true; }
+  });
+  toast('秘境开启：击破守卫', 2600);
+  updateHUD();
+}
+
+function chamberTick(){
+  if(!chamber.active) return;
+  if(combat.enemies.some(e=>!e.dead && !e.prop)) return;
+  chamber.active = false;
+  state.world.chamberCleared = true;
+  grant({ primogems: 260, mora: 2400, books: 6 });
+  toast('秘境通关　💎260 🪙2400 📖6', 3200);
+  player.x = chamber.back.x; player.y = chamber.back.y;
+  combat.reset();
+  save(); updateHUD();
 }
 
 function endTrial(){
@@ -408,6 +438,7 @@ function nearestPoi(){
       if(p.type==='chest' && p.opened) continue;
       if(p.type==='totem' && p.lit) continue;
       if(p.type==='boss') continue;
+      if(p.type==='plate' || p.type==='prop') continue;
       if(p.type==='camp') continue;
       if(p.type==='npc' && p.npc === 'mo' && !state.world.bossDead) continue;
       bd = d; best = p;
@@ -493,6 +524,10 @@ function interact(){
     }
     view3d?.refreshPois?.();
     persist(); updateHUD();
+  } else if(p.type === 'gate'){
+    if(p.open && !state.world.chamberCleared) startChamber();
+    else if(state.world.chamberCleared) toast('这座秘境已经清空了', 1800);
+    else toast('门还闭着：点亮三块机关石', 2000);
   } else if(p.type === 'waypoint'){
     healAll();
   } else if(p.type === 'npc'){
@@ -576,6 +611,7 @@ function update(dt, t){
 
   updateWeather(dt);
   trialTick(dt);
+  chamberTick();
   combat.update(dt, player);
   // 体力耗尽
   if(hpOf(activeId()) <= 0 && partyIds().every(id=>hpOf(id) <= 0)) combat.partyWipe();
@@ -1025,6 +1061,7 @@ function drawPrompt(){
   const label = promptPoi.type==='chest' ? 'F 开启宝箱'
     : promptPoi.type==='totem' ? 'F 共鸣方碑'
     : promptPoi.type==='npc' ? `F 与${promptPoi.name || '对方'}对话`
+    : promptPoi.type==='gate' ? (promptPoi.open ? 'F 进入秘境' : 'F 查看秘境门')
     : 'F 恢复';
   ctx.font = '600 12px system-ui';
   const w = ctx.measureText(label).width + 22;
