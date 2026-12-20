@@ -127,6 +127,12 @@ async function init3D(){
   }
 }
 
+function applyFontSize(){
+  const fs = state.settings?.fontSize || 'm';
+  document.body.classList.remove('fs-s','fs-m','fs-l');
+  document.body.classList.add('fs-' + fs);
+}
+
 function hideBoot(){
   const b = document.getElementById('boot');
   if(b && !b.classList.contains('gone')){
@@ -1355,6 +1361,7 @@ function startGame(){
   if(previewTimer){ clearInterval(previewTimer); previewTimer = null; }
   started = true;
   last = performance.now();
+  applyFontSize();
   const ng = state.ng || 0;
   document.body.classList.remove('ng1','ng2','ng3');
   if(ng === 1) document.body.classList.add('ng1');

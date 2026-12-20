@@ -412,6 +412,15 @@ body.ng3{--gold:#ff9a8a;--gold2:#d86a5a}
 .tiprow span{color:#c8d8ee}
 .tips .enter{margin-top:16px;display:block;width:fit-content;margin-left:auto;margin-right:auto;padding:10px 28px;border-radius:12px;
   border:1px solid rgba(255,205,120,.55);background:linear-gradient(180deg,rgba(240,215,160,.96),rgba(184,142,80,.96));color:#0a1220;font-weight:700;cursor:pointer}
+
+/* 字号档位 */
+body.fs-l{--fs:1.12}
+body.fs-m{--fs:1}
+body.fs-s{--fs:0.92}
+body{font-size:calc(16px * var(--fs,1))}
+.hud,.panel,.tips,.endwrap{font-size:calc(12px * var(--fs,1))}
+.panel h2{font-size:calc(17px * var(--fs,1))}
+.dlgtext{font-size:calc(13.5px * var(--fs,1))}
 </style>
 </head>
 <body>

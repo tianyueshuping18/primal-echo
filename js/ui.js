@@ -484,6 +484,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnSfxVol" style="padding:6px 12px;font-size:12px">音效 100%</button>
         <button class="btn ghost" id="btnAmbVol" style="padding:6px 12px;font-size:12px">环境音 100%</button>
         <button class="btn ghost" id="btnCache" style="padding:6px 12px;font-size:12px">离线缓存：—</button>
+        <button class="btn ghost" id="btnFont" style="padding:6px 12px;font-size:12px">字号：中</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -506,6 +507,22 @@ function panelMenu(panel){
       const next = steps[(steps.findIndex(v=>Math.abs(v-cur)<0.001)+1) % steps.length] ?? 0.28;
       setVolume(next);
       vb.textContent = '音量：' + Math.round(next/0.28*100) + '%';
+      sfx.ui();
+    };
+  }
+  const fb = panel.querySelector('#btnFont');
+  if(fb){
+    const label = { s:'小', m:'中', l:'大' };
+    fb.textContent = '字号：' + (label[state.settings?.fontSize] || '中');
+    fb.onclick = ()=>{
+      const order = ['s','m','l'];
+      const cur = state.settings?.fontSize || 'm';
+      state.settings = state.settings || {};
+      state.settings.fontSize = order[(order.indexOf(cur) + 1) % order.length];
+      save();
+      document.body.classList.remove('fs-s','fs-m','fs-l');
+      document.body.classList.add('fs-' + state.settings.fontSize);
+      fb.textContent = '字号：' + label[state.settings.fontSize];
       sfx.ui();
     };
   }
