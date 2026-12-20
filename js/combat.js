@@ -417,6 +417,35 @@ export class Combat {
           e.atkCd = rnd(2.4, 1.6);
           this.spawnProjectile(e, player, e.elem === 'none' ? 'none' : e.elem);
         }
+      } else if(e.type === 'hound'){
+        e.dashCd = (e.dashCd || rnd(3.2, 1.6)) - dt;
+        if(e.dashCd <= 0 && d > 90 && d < 330){
+          e.dashCd = rnd(4.2, 2.6);
+          e.dashT = 0.32; e.dashAng = ang;
+          this.effects.push({ kind:'bolt', x:e.x, y:e.y, x2:e.x+Math.cos(ang)*90, y2:e.y+Math.sin(ang)*90, color:'#7a5cff', life:0.2, max:0.2 });
+        }
+        if(e.dashT > 0){
+          e.dashT -= dt;
+          e.x += Math.cos(e.dashAng) * 420 * dt;
+          e.y += Math.sin(e.dashAng) * 420 * dt;
+          if(dist(e, player) < e.r + 26) { this.hurtPlayer(e.atk * 1.1, e.elem); e.dashT = 0; }
+        } else if(d > e.r + 30){
+          e.x += Math.cos(ang)*e.speed*dt;
+          e.y += Math.sin(ang)*e.speed*dt;
+        }
+        e.atkCd -= dt;
+        if(e.atkCd <= 0 && d < e.r + 46 && !e.tele){
+          e.atkCd = rnd(1.7, 1.1);
+          e.tele = 0.42;
+        }
+        if(e.tele){
+          e.tele -= dt;
+          if(e.tele <= 0){
+            e.tele = 0;
+            this.ring(e.x, e.y, e.r + 42, '#ff8a8a', 0.26);
+            if(dist(e, player) < e.r + 60) this.hurtPlayer(e.atk, e.elem);
+          }
+        }
       } else {
         if(d > e.r + 30){
           e.x += Math.cos(ang)*e.speed*dt;
@@ -621,7 +650,15 @@ export class Combat {
   }
 
   hurtPlayer(amount, elem){
-    if(this.invuln > 0) return;
+    if(this.invuln > 0){
+      // 无敌帧内被打到 = 完美闪避，回能量 + 短暂慢动作
+      this.perfectDodge = (this.perfectDodge || 0) + 1;
+      this.gainEnergy(activeId(), 6);
+      this.slowmo = Math.max(this.slowmo || 0, 0.16);
+      this.pushNumber(this.playerRef?.x ?? 0, (this.playerRef?.y ?? 0) - 44, '闪避', '#a5f5d8', true, 1.0);
+      if(this.perfectDodge % 5 === 0) sfx.reaction('完美闪避');
+      return;
+    }
     const id = activeId();
     const st = statsOf(id);
     let dmg = amount * (1 - st.def/(st.def+520));
