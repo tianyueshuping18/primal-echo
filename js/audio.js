@@ -131,6 +131,10 @@ export const sfx = {
     noise({ dur: 0.45, gain: 0.18, filter: t.noise*0.8 });
   },
   hurt(){ tone({ freq: 160, type:'square', dur: 0.16, gain: 0.2, slide: -70 }); noise({ dur: 0.12, gain: 0.16, filter: 700 }); },
+  bossHit(){
+    tone({ freq: 110, type:'square', dur: 0.16, gain: 0.18, slide: -40 });
+    noise({ dur: 0.14, gain: 0.16, filter: 420 });
+  },
   kill(){ tone({ freq: 420, type:'triangle', dur: 0.2, gain: 0.16, slide: 260 }); },
   chest(){
     [523, 659, 784, 1046].forEach((f,i)=> tone({ freq:f, type:'triangle', dur:0.22, gain:0.16, delay:i*0.07 }));

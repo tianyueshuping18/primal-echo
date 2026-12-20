@@ -131,6 +131,8 @@ export function updateHUD(){
     bb2.classList.toggle('hidden', !boss);
     if(boss){
       $('#bossName').textContent = boss.name;
+      const bar = $('#bossBar');
+      if(boss.hitFlash > 0.05) bar.classList.add('hit'); else bar.classList.remove('hit');
       $('#bossHp').style.width = Math.round(Math.max(0, boss.hp/boss.maxHp)*100) + '%';
       $('#bossStag').style.width = Math.round((boss.stagger||0)*100) + '%';
     }

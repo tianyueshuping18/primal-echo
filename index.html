@@ -242,6 +242,8 @@ body.portrait .rotate{display:grid}
 /* Boss 血条 */
 .bossbar{position:absolute;left:50%;top:calc(10px + env(safe-area-inset-top));transform:translateX(-50%);
   width:min(420px,62vw);text-align:center;pointer-events:none}
+.bossbar.hit .btrack{animation:bosshit .18s linear}
+@keyframes bosshit{0%,100%{transform:translateX(0)}35%{transform:translateX(-3px)}70%{transform:translateX(3px)}}
 .bossbar .bn{font-size:12px;letter-spacing:.22em;color:#e6d4ff;text-shadow:0 2px 8px rgba(0,0,0,.8);margin-bottom:4px}
 .bossbar .btrack{position:relative;height:9px;border-radius:5px;background:rgba(6,10,20,.8);border:1px solid rgba(180,150,255,.35);overflow:hidden}
 .bossbar .btrack i{display:block;height:100%;background:linear-gradient(90deg,#7b5cff,#c9a6ff);transition:width .18s}

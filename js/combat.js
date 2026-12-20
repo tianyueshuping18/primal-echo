@@ -168,7 +168,7 @@ export class Combat {
     }
     this.shake = Math.max(this.shake, isCrit ? 5 : 2.6);
     if(isCrit) this.critPunch = 0.22;
-    sfx.hit(elem, isCrit);
+    if(e.boss) sfx.bossHit(); else sfx.hit(elem, isCrit);
     this.pushNumber(e.x + rnd(16,-16), e.y - e.r - 6, String(dmg), isCrit ? '#ffd166' : '#ffffff', isCrit);
     if(e.hp <= 0) this.killEnemy(e);
     else if(e.boss && !e.phase2 && e.hp < e.maxHp * 0.5) this.bossPhase2(e);

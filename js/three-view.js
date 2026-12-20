@@ -440,6 +440,13 @@ export class ThreeView {
         m.position.set(fx.x/this.ts - this.world.pxW/this.ts/2, 0.2, fx.y/this.ts - this.world.pxH/this.ts/2);
         this.scene.add(m);
         this.effectMeshes.push({ mesh: m, life: fx.life, max: fx.max, grow: 1.6 });
+      } else if(fx.kind === 'spark'){
+        if(this.effectMeshes.length > 90) continue;
+        const geo = new THREE.SphereGeometry(0.07, 6, 5);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 }));
+        m.position.set(fx.x/this.ts - this.world.pxW/this.ts/2, 0.5 + Math.random()*0.6, fx.y/this.ts - this.world.pxH/this.ts/2);
+        this.scene.add(m);
+        this.effectMeshes.push({ mesh: m, life: 0.28, max: 0.28, grow: 0.4 });
       } else if(fx.kind === 'slash'){
         const geo = new THREE.TorusGeometry((fx.r||60)/40, 0.07, 5, 12, 1.8);
         const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95 }));
