@@ -1039,7 +1039,9 @@ function panelCodex(panel){
       const rows = REACTIONS.filter(r=>{ const k = r.name; if(seen.has(k)) return false; seen.add(k); return true; })
         .map(r=>{
           const known = !!state.reactionsSeen[r.name];
-          return `<div class="stat"><span>${known ? r.name : '？？？'}</span><b>${known ? '×' + r.mult : '未发现'}</b></div>`;
+          const recipe = `${ELEMENTS[r.a]?.name || '?'} + ${ELEMENTS[r.b]?.name || '?'}`;
+          return `<div class="stat"><span>${known ? r.name : '？？？'}<span class="mini" style="color:#7d92b0"> ${recipe}</span></span>
+            <b>${known ? '×' + r.mult : '未发现'}</b></div>`;
         }).join('');
       const n = Object.keys(state.reactionsSeen).length;
       return rows + `<div class="mini" style="margin-top:8px;color:#8fa6c6">已发现 ${n} 种反应，首次触发各奖励 💎20</div>`;
