@@ -435,7 +435,7 @@ function panelMap(panel){
 // 菜单
 function panelMenu(panel){
   const mins = Math.floor((state.stats.playtime || 0) / 60);
-  head(panel, '设置', `原初回响 · v4.7　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name} · 游玩 ${mins} 分钟`);
+  head(panel, '设置', `原初回响 · v5.5　第 ${state.chapter} 章 · ${(CHAPTERS[state.chapter]||CHAPTERS[1]).name} · 游玩 ${mins} 分钟`);
   const box = el('div','grid');
   box.innerHTML = `
     <div class="card">
@@ -932,12 +932,24 @@ function panelCodex(panel){
   const body = el('div');
   const views = {
     敌人(){ 
-      return Object.entries(ENEMIES).map(([k,e])=>`<div class="stat"><span>${e.name} <span class="tag">${ELEMENTS[e.elem]?.name||'无'}</span></span>
-        <b>HP ${e.hp} · ATK ${e.atk}</b></div>`).join('');
+      return Object.entries(ENEMIES).map(([k,e])=>{
+        const drop = e.boss ? '摩拉+晶核×5' : '摩拉 · 22% 阅历 · 8% 晶核';
+        return `<div class="stat"><span>${e.name} <span class="tag">${ELEMENTS[e.elem]?.name||'无'}</span></span>
+          <b>HP ${e.hp} · ATK ${e.atk}</b></div>
+          <div class="mini" style="margin:-2px 0 6px 2px;color:#8fa6c6">掉落：${drop}</div>`;
+      }).join('');
     },
     宝箱(){
       return Object.entries(CHEST_TABLE).map(([k,c])=>`<div class="stat"><span>${c.name}</span>
         <b>💎${c.primogems} 🪙${c.mora} 📖${c.books}</b></div>`).join('');
+    },
+    机制(){
+      return `<div class="stat"><span>护盾上限</span><b>60% 生命（岩壁 +50%，结晶碎片 +7%/次）</b></div>
+        <div class="stat"><span>护盾减伤</span><b>受到的伤害 ×0.45</b></div>
+        <div class="stat"><span>闪避无敌帧</span><b>0.28 秒</b></div>
+        <div class="stat"><span>重击体力</span><b>32 点（上限 100）</b></div>
+        <div class="stat"><span>冲刺消耗</span><b>26/秒</b></div>
+        <div class="stat"><span>失衡</span><b>战技/重击累积，满值眩晕 2.4s</b></div>`;
     },
     祈愿(){
       return `<div class="stat"><span>五星基础概率</span><b>0.6%</b></div>

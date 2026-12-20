@@ -95,6 +95,16 @@ try{
   await page.screenshot({ path: OUT + '/02-panel.png' });
   await page.keyboard.press('Escape');
   await sleep(250);
+  // 设置面板截图（按钮较多，检查是否溢出）
+  await page.keyboard.press('Escape');
+  await sleep(400);
+  await page.screenshot({ path: OUT + '/05-settings.png' });
+  const overflow = await page.evaluate(()=>{
+    const p = document.querySelector('#overlayRoot .panel');
+    if(!p) return -1;
+    return Math.max(0, p.scrollWidth - p.clientWidth);
+  });
+  check(overflow <= 2, '界面：设置面板无横向溢出', 'overflow=' + overflow);
 
   // 战斗：刷怪 + 释放战技
   await page.evaluate(()=>{
