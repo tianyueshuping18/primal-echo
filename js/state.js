@@ -6,7 +6,7 @@ import { store, clamp, toast, fmt } from './util.js';
 export const SAVE_KEY = 'primal-echo.save.v3';
 
 export function newCharState(id, owned=false){
-  return { owned, level:1, asc:1, weapon:null, cons:0, hp:1 };
+  return { owned, level:1, asc:1, weapon:null, cons:0, hp:1, talent:{ skill:1, burst:1 } };
 }
 
 export function newState(seed=20261220){
@@ -144,6 +144,33 @@ export function statsOf(id){
   return { hp, atk: atk + wAtk, def: dfn, wAtk, base: atk };
 }
 export const levelCap = id => ASCEND_CAP[state.chars[id].asc] ?? 90;
+
+// ── 天赋（战技 / 爆发专精）────────────────────────────
+export function talentOf(id, which){
+  const cs = state.chars[id];
+  if(!cs) return 1;
+  if(!cs.talent) cs.talent = { skill:1, burst:1 };
+  return cs.talent[which] || 1;
+}
+export const TALENT_CAP = 10;
+export function talentMult(id, which){ return 1 + 0.09 * (talentOf(id, which) - 1); }
+export function talentCost(id, which){
+  const lv = talentOf(id, which);
+  return { books: 2 + lv, mora: 300 * lv };
+}
+export function canTalent(id, which){
+  const lv = talentOf(id, which);
+  if(lv >= TALENT_CAP) return false;
+  const c = talentCost(id, which);
+  return state.books >= c.books && state.mora >= c.mora;
+}
+export function doTalent(id, which){
+  if(!canTalent(id, which)) return false;
+  const c = talentCost(id, which);
+  state.books -= c.books; state.mora -= c.mora;
+  state.chars[id].talent[which] = talentOf(id, which) + 1;
+  save(); return true;
+}
 
 export function levelUpCost(id){
   const cs = state.chars[id];

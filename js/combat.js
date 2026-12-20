@@ -1,7 +1,7 @@
 // ── 战斗：敌人 / 元素反应 / 技能 / 特效 ───────────────────────────
 import { ENEMIES, ELEMENTS, REACTIONS, CHAR_BY_ID } from './data.js';
 import { clamp, dist, randInt, pick, chance, rnd, toast, fmt } from './util.js';
-import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus } from './state.js';
+import { state, statsOf, activeId, activeDef, hpOf, setHp, noteProgress, grant, awardText, partyIds, resonanceBonus, talentMult } from './state.js';
 import { sfx } from './audio.js';
 
 const ENEMY_RES = 0.1;
@@ -293,7 +293,7 @@ export class Combat {
     const id = activeId(), def = activeDef(), st = statsOf(id);
     const key = id+'_skill';
     if((this.cd[key]||0) > 0) return false;
-    const sk = def.skill;
+    const sk = Object.assign({}, def.skill, { mult: def.skill.mult * talentMult(id, 'skill') });
     for(const e of this.enemies){ if(!e.dead && dist(e, player) < (sk.radius||90)+e.r) this.addStagger(e, 0.22); }
     this.cd[key] = sk.cd;
     this.gainEnergy(id, sk.gain);
@@ -343,7 +343,7 @@ export class Combat {
     const need = def.burst.cost;
     if((this.energy[id]||0) < need) { toast(`元素能量不足（${Math.floor(this.energy[id]||0)}/${need}）`); return false; }
     this.energy[id] = 0;
-    const b = def.burst;
+    const b = Object.assign({}, def.burst, { mult: def.burst.mult * talentMult(id, 'burst') });
     this.invuln = 0.9;
     sfx.burst(def.elem);
     this.shake = Math.max(this.shake, 7);

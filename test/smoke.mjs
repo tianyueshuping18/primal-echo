@@ -81,6 +81,14 @@ state.chars[cid].level = st.levelCap(cid);
 assert(st.canAscend(cid) || state.chars[cid].asc === 6, '达到等级上限可突破');
 if(st.canAscend(cid)){ st.doAscend(cid); assert(state.chars[cid].asc === 2, '突破成功'); }
 
+// 天赋专精
+state.books = 80; state.mora = 200000;
+const tid = st.ownedChars()[0].id;
+const t0 = st.talentOf(tid, 'skill');
+st.doTalent(tid, 'skill'); st.doTalent(tid, 'skill');
+assert(st.talentOf(tid, 'skill') > t0, '天赋：战技专精可升级 (' + t0 + '→' + st.talentOf(tid,'skill') + ')');
+assert(st.talentMult(tid, 'skill') > 1, '天赋：专精提升倍率 (' + st.talentMult(tid,'skill').toFixed(2) + '×)');
+
 // 互动：宝箱
 const chest = world.pois.find(p=>p.type==='chest');
 player.x = (chest.tx+0.5)*world.ts; player.y = (chest.ty+0.5)*world.ts;

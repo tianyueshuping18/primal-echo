@@ -3,6 +3,7 @@ import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE } fr
 import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
+         talentOf, talentCost, canTalent, doTalent, talentMult, TALENT_CAP,
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
@@ -636,11 +637,20 @@ function panelChar(panel, id){
     <div class="stat"><span>防御力</span><b>${st.def}</b></div>
     <div class="stat"><span>武器</span><b>${WEAPONS.find(w=>w.id===cs.weapon)?.name || '—'}</b></div>
     <div class="card" style="margin-top:10px">
-      <div class="nm" style="color:${col(c.elem)}">元素战技 · ${c.skill.name}</div>
-      <div class="mini" style="line-height:1.7">${c.skill.desc}<br>倍率 ${Math.round(c.skill.mult*100)}%　冷却 ${c.skill.cd}s</div>
-      <div class="nm" style="color:${col(c.elem)};margin-top:8px">元素爆发 · ${c.burst.name}</div>
-      <div class="mini" style="line-height:1.7">${c.burst.desc}<br>倍率 ${Math.round(c.burst.mult*100)}%　能量 ${c.burst.cost}</div>
+      <div class="row spread"><div class="nm" style="color:${col(c.elem)}">元素战技 · ${c.skill.name}</div>
+        <span class="tag">专精 Lv.${talentOf(id,'skill')}/${TALENT_CAP}</span></div>
+      <div class="mini" style="line-height:1.7">${c.skill.desc}<br>倍率 ${Math.round(c.skill.mult*talentMult(id,'skill')*100)}%　冷却 ${c.skill.cd}s</div>
+      <button class="btn ghost" id="talS" style="padding:5px 10px;font-size:11px;margin-top:6px"
+        ${canTalent(id,'skill') ? '' : 'disabled'}>升级专精（${talentCost(id,'skill').books}📖 / ${talentCost(id,'skill').mora}🪙）</button>
+      <div class="row spread" style="margin-top:10px"><div class="nm" style="color:${col(c.elem)}">元素爆发 · ${c.burst.name}</div>
+        <span class="tag">专精 Lv.${talentOf(id,'burst')}/${TALENT_CAP}</span></div>
+      <div class="mini" style="line-height:1.7">${c.burst.desc}<br>倍率 ${Math.round(c.burst.mult*talentMult(id,'burst')*100)}%　能量 ${c.burst.cost}</div>
+      <button class="btn ghost" id="talB" style="padding:5px 10px;font-size:11px;margin-top:6px"
+        ${canTalent(id,'burst') ? '' : 'disabled'}>升级专精（${talentCost(id,'burst').books}📖 / ${talentCost(id,'burst').mora}🪙）</button>
     </div>`;
+  const bs = panel.querySelector('#talS'), bb2 = panel.querySelector('#talB');
+  if(bs) bs.onclick = ()=>{ if(doTalent(id,'skill')){ sfx.levelup(); toast('战技专精提升'); openPanel('char', id); } };
+  if(bb2) bb2.onclick = ()=>{ if(doTalent(id,'burst')){ sfx.levelup(); toast('爆发专精提升'); openPanel('char', id); } };
   const acts = el('div','row'); acts.style.marginTop = '10px'; acts.style.gap = '8px';
   const up = el('button','btn', `升级 Lv.${cs.level} → ${levelCap(id) > cs.level ? cs.level+1 : '满'}`);
   up.disabled = !canLevel(id);
