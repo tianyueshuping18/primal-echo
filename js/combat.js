@@ -714,6 +714,14 @@ export class Combat {
         b.charging = 0.45; b.chargeAng = ang;
         this.ring(b.x, b.y, 120, '#66e0b0', 0.5);
       }
+      // 二周目：额外「回响」招式——环形落雷 + 召唤
+      if((state.ng || 0) > 0 && b.pattern === 0){
+        for(let i=0;i<6;i++){
+          const a2 = i * Math.PI / 3;
+          this.hazard(b.x + Math.cos(a2)*110, b.y + Math.sin(a2)*110, 38, 0.8, b.atk*0.5, b.elem);
+        }
+        if(Math.random() < 0.5) this.spawnEnemy('hound', b.x + rnd(70,-70), b.y + rnd(70,-70), b.group);
+      }
       if(b.phase2 && Math.random() < 0.35) this.hazard(px, py, 46, 0.8, b.atk*0.5, b.elem);
     }
   }

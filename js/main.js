@@ -353,9 +353,9 @@ function showEnding(){
       <div class="etitle">风 还 在</div>
       <div class="esub">P R I M A L &nbsp; E C H O &nbsp;·&nbsp; 全 剧 终 &nbsp;·&nbsp; ${titleOf()}</div>
       <div class="elines">
-        十座碑，十颗钉子。<br>
-        你把它们一颗颗钉回去，风就没有停。<br>
-        回响者，这个名字以后会有别人来听。
+        ${state.ng > 0
+          ? '第二次走进环里，你认得每一块石头。<br>它们也认得你——所以才更用力地试探你。<br>回响者，这一次你留下了什么？'
+          : '十座碑，十颗钉子。<br>你把它们一颗颗钉回去，风就没有停。<br>回响者，这个名字以后会有别人来听。'}
       </div>
       <div class="ecard">
         <span>章节</span><b>${total} / 10</b>
