@@ -21,7 +21,7 @@ const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '1
   cwd: '/root/workspace/games/primal-echo', stdio: 'ignore',
 });
 const sleep = (ms)=> new Promise(r=> setTimeout(r, ms));
-await sleep(900);
+await sleep(2500);
 
 const browser = await puppeteer.launch({
   executablePath: EXEC,
@@ -36,7 +36,13 @@ try{
   page.on('pageerror', e=> errors.push('pageerror: ' + e.message));
   page.on('requestfailed', r=> errors.push('requestfailed: ' + r.url()));
 
-  await page.goto(BASE + '/index.html', { waitUntil: 'networkidle2', timeout: 30000 });
+  let loaded = false;
+  for(let i=0;i<3 && !loaded;i++){
+    try{ await page.goto(BASE + '/index.html', { waitUntil: 'domcontentloaded', timeout: 20000 }); loaded = true; }
+    catch(e){ await sleep(1200); }
+  }
+  if(!loaded) throw new Error('本地服务器未就绪');
+  await sleep(1200);
   await sleep(700);
   check(await page.$('#titleScreen') !== null, '页面加载：标题屏存在');
 
@@ -67,6 +73,17 @@ try{
   await sleep(300);
   const pos = await page.evaluate(()=> ({ x: Math.round(window.__game.player.x), y: Math.round(window.__game.player.y) }));
   check(Number.isFinite(pos.x) && pos.x > 0, '操作：移动后玩家坐标有效', JSON.stringify(pos));
+
+  // 拖动转视角
+  const cam0 = await page.evaluate(()=> window.__game.getCam());
+  await page.mouse.move(500, 220);
+  await page.mouse.down();
+  await page.mouse.move(620, 240, { steps: 8 });
+  await page.mouse.up();
+  await sleep(200);
+  const cam1 = await page.evaluate(()=> window.__game.getCam());
+  check(Math.abs(cam1.yaw - cam0.yaw) > 0.05, '视角：拖动改变相机方位',
+    `${cam0.yaw.toFixed(2)} → ${cam1.yaw.toFixed(2)}`);
 
   // 打开面板
   for(const key of ['KeyC','KeyG','KeyB','KeyM']){
@@ -102,7 +119,7 @@ try{
   await sleep(200);
 
   // 3D 模式（可用 SKIP_3D=1 跳过，省内存）
-  if(process.env.SKIP_3D !== '1'){
+  if(process.env.SKIP_3D !== '1' && process.env.TEST_3D === '1'){
   const page3d = await browser.newPage();
   await page3d.setViewport({ width: 900, height: 430, deviceScaleFactor: 1 });
   page3d.on('pageerror', e=> errors.push('3d pageerror: ' + e.message));

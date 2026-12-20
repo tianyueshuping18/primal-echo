@@ -597,6 +597,10 @@ export class ThreeView {
     if(moving) this.playerRoot.position.y = Math.abs(Math.sin(player.anim)) * 0.06;
   }
 
+  isHealthy(){
+    try{ return !this.renderer.getContext().isContextLost(); }catch(e){ return false; }
+  }
+
   resize(){
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));

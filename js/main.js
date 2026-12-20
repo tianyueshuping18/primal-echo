@@ -87,6 +87,19 @@ function wantedMode(){
     return localStorage.getItem('pe.mode') === '3d' ? '3d' : '2d';
   }catch(e){ return '2d'; }
 }
+function fallbackTo2D(msg){
+  if(!mode3d && !view3d) return;
+  mode3d = false;
+  try{ view3d?.dispose?.(); }catch(e){}
+  view3d = null;
+  try{ localStorage.setItem('pe.mode','2d'); }catch(e){}
+  document.body.classList.remove('mode3d');
+  const c3 = document.getElementById('game3d');
+  if(c3) c3.style.display = 'none';
+  canvas.style.display = 'block';
+  toast(msg || '3D 不可用，已切回 2D', 3000);
+}
+
 async function init3D(){
   if(wantedMode() !== '3d') return false;
   try{
@@ -100,10 +113,12 @@ async function init3D(){
     canvas.style.display = 'none';
     view3d = new ThreeViewClass(c, world);
     bindPointer(c);
+    c.addEventListener('webglcontextlost', ()=>{ fallbackTo2D('显卡上下文丢失，已切回 2D'); }, false);
     mode3d = true;
     document.body.classList.add('mode3d');
     return true;
   }catch(err){
+    window.__dsh3dError = String(err && err.message || err);
     console.warn('3D 初始化失败，回退 2D', err);
     toast('3D 初始化失败，已回到 2D 模式', 2600);
     view3d = null; mode3d = false;
@@ -151,6 +166,7 @@ function boot(){
   };
   combat.onPartyWipe = ()=>{ if(trial.active) endTrial(); };
   game.state = state;            // 方便控制台调试 / 自动化验收
+  game.getCam = ()=> ({ yaw: camYaw, pitch: camPitch, zoom: camZoom });
   game.save = save;
   window.__game = game;
   initUI(game);
@@ -426,15 +442,65 @@ if(stick){
   stick.addEventListener('pointercancel', stickEnd);
 }
 
-// 点击攻击（画面上非 UI 区域）
-canvas.addEventListener('pointerdown', e=>{
-  unlockAudio();
-  if(isPanelOpen() || !started) return;
-  // 触屏：摇杆与按钮是独立元素，不会落到 canvas，所以画面任意处都可攻击
+// 指针：拖动转视角（含俯仰）、点按攻击、滚轮/双指缩放。2D 与 3D 画布共用同一套。
+const dragState = { active:false, moved:false, id:null, x:0, y:0, lx:0, ly:0 };
+let pinchDist = 0;
 
-  doAttack();
-  player.face = Math.atan2(e.clientY - H/2, e.clientX - W/2);
-});
+function bindPointer(target){
+  target.addEventListener('pointerdown', e=>{
+    unlockAudio();
+    if(isPanelOpen() || !started) return;
+    dragState.active = true; dragState.moved = false; dragState.id = e.pointerId ?? null;
+    dragState.x = dragState.lx = e.clientX;
+    dragState.y = dragState.ly = e.clientY;
+    target.setPointerCapture?.(e.pointerId);
+  });
+
+  target.addEventListener('pointermove', e=>{
+    if(!dragState.active) return;
+    if(dragState.id != null && e.pointerId != null && e.pointerId !== dragState.id) return;
+    const total = Math.hypot(e.clientX - dragState.x, e.clientY - dragState.y);
+    if(!dragState.moved && total > 12) dragState.moved = true;
+    if(dragState.moved){
+      camYaw -= (e.clientX - dragState.lx) * 0.0075;
+      camYaw = Math.atan2(Math.sin(camYaw), Math.cos(camYaw));
+      camPitch = clamp(camPitch + (e.clientY - dragState.ly) * 0.003, 0.2, 0.95);
+      dragState.lx = e.clientX; dragState.ly = e.clientY;
+    }
+  });
+
+  target.addEventListener('pointerup', e=>{
+    if(!dragState.active) return;
+    const wasDrag = dragState.moved;
+    dragState.active = false;
+    if(wasDrag) return;                       // 拖动过就不算点击
+    if(isPanelOpen() || !started) return;
+    doAttack();
+    const dx = e.clientX - W/2, dy = e.clientY - H/2;
+    const ca = Math.cos(camYaw), sa = Math.sin(camYaw);
+    player.face = Math.atan2(dy*ca + dx*sa, dx*ca - dy*sa);
+  });
+
+  target.addEventListener('pointercancel', ()=>{ dragState.active = false; });
+
+  target.addEventListener('wheel', e=>{
+    e.preventDefault();
+    camZoom = clamp(camZoom - e.deltaY * 0.0012, 0.8, 1.9);
+  }, { passive:false });
+
+  target.addEventListener('touchstart', e=>{
+    if(e.touches.length === 2) pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+  }, { passive:true });
+  target.addEventListener('touchmove', e=>{
+    if(e.touches.length === 2 && pinchDist){
+      const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+      camZoom = clamp(camZoom * (d / pinchDist), 0.8, 1.9);
+      pinchDist = d;
+    }
+  }, { passive:true });
+  target.addEventListener('touchend', ()=>{ pinchDist = 0; }, { passive:true });
+}
+bindPointer(canvas);
 
 function markTut(key){
   if(!state.flags.tut) state.flags.tut = {};
@@ -869,18 +935,16 @@ function render(t){
     const dt = Math.min(0.05, (t - (render.lastT || t)));
     render.lastT = t;
     try{
+      if(!view3d.isHealthy()){ fallbackTo2D('3D 上下文异常，已切回 2D'); }
+      else {
       view3d.render(dt, { player, combat, camYaw, camPitch, moving: player.moving, def: activeDef() });
       updateHint3D();
       drawVignette2D();
       return;
+      }
     }catch(err){
       console.warn('3D 渲染异常，切回 2D', err);
-      mode3d = false; view3d = null;
-      try{ localStorage.setItem('pe.mode','2d'); }catch(e){}
-      document.body.classList.remove('mode3d');
-      const c3 = document.getElementById('game3d'); if(c3) c3.style.display = 'none';
-      canvas.style.display = 'block';
-      toast('3D 渲染出错，已切回 2D', 3000);
+      fallbackTo2D('3D 渲染出错，已切回 2D');
     }
   }
   ctx.clearRect(0,0,W,H);
