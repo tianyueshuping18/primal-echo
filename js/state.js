@@ -48,7 +48,7 @@ export function newState(seed=20261220){
     trial: { best: 0, runs: 0 },
     settings: { quality: 'high', reduceMotion: false, fontSize: 'm', contrast: 'normal' },
     weapons: ['w1','w2'],
-    materials: { crystal: 0, revive: 1 },
+    materials: { crystal: 0, revive: 1, healFood: 2, guardFood: 1 },
     weaponRef: { w1:1, w2:1 },
     flags: { introSeen: false, created: false, bossHint: false, tut: {}, hints: {} },
   };
@@ -91,7 +91,7 @@ export function load(){
   state.settings = Object.assign({ quality: 'high', reduceMotion: false, fontSize: 'm', contrast: 'normal' }, raw.settings || {});
   state.weapons = Array.isArray(raw.weapons) ? raw.weapons.slice() : ['w1','w2'];
   state.weaponRef = Object.assign({}, raw.weaponRef || {});
-  state.materials = Object.assign({ crystal: 0, revive: 1 }, raw.materials || {});
+  state.materials = Object.assign({ crystal: 0, revive: 1, healFood: 2, guardFood: 1 }, raw.materials || {});
   for(const id of state.weapons) if(!state.weaponRef[id]) state.weaponRef[id] = 1;
   state.counters = Object.assign({ 1:{}, 2:{}, 3:{} }, raw.counters || {});
   for(const ch of [1,2,3]){
@@ -382,6 +382,25 @@ export function reviveAll(){
   state.materials.revive--;
   for(const id of dead) setHp(id, 0.5);
   save(); return true;
+}
+export const HEAL_COST = 400, GUARD_COST = 600;
+export function useHealFood(){
+  if((state.materials.healFood || 0) <= 0) return false;
+  state.materials.healFood--;
+  for(const id of Object.keys(state.chars)) if(state.chars[id].owned) setHp(id, Math.min(1, hpOf(id) + 0.5));
+  save(); return true;
+}
+export function buyHealFood(){
+  if(state.mora < HEAL_COST) return false;
+  state.mora -= HEAL_COST; state.materials.healFood = (state.materials.healFood || 0) + 1; save(); return true;
+}
+export function useGuardFood(){
+  if((state.materials.guardFood || 0) <= 0) return false;
+  state.materials.guardFood--; save(); return true;
+}
+export function buyGuardFood(){
+  if(state.mora < GUARD_COST) return false;
+  state.mora -= GUARD_COST; state.materials.guardFood = (state.materials.guardFood || 0) + 1; save(); return true;
 }
 export function buyRevive(){
   if(state.mora < REVIVE_COST) return false;

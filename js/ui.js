@@ -1,6 +1,6 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
 import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE, ENEMIES, REACTIONS } from './data.js';
-import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP, titleOf, reviveAll, buyRevive, REVIVE_COST,
+import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP, titleOf, reviveAll, buyRevive, REVIVE_COST, useHealFood, buyHealFood, HEAL_COST, useGuardFood, buyGuardFood, GUARD_COST,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
          talentOf, talentCost, canTalent, doTalent, talentMult, TALENT_CAP, consOf, consBonus, CONSTELLATIONS,
@@ -352,6 +352,8 @@ function panelBag(panel){
     <div class="stat"><span>✦ 星辉</span><b>${fmt(state.stella)}</b></div>
     <div class="stat"><span>💠 元素晶核</span><b>${fmt(state.materials?.crystal || 0)}</b></div>
     <div class="stat"><span>🍲 复苏料理</span><b>${fmt(state.materials?.revive || 0)}</b></div>
+    <div class="stat"><span>🍖 回血料理</span><b>${fmt(state.materials?.healFood || 0)}</b></div>
+    <div class="stat"><span>🛡 护盾料理</span><b>${fmt(state.materials?.guardFood || 0)}</b></div>
     <div class="stat"><span>击败敌人</span><b>${state.stats.kills}</b></div>
     <div class="stat"><span>开启宝箱</span><b>${state.stats.chests}</b></div>
     <div class="stat"><span>祈愿次数</span><b>${state.stats.wishes}</b></div>`;
@@ -369,6 +371,26 @@ function panelBag(panel){
   buyB.onclick = ()=>{ if(buyRevive()){ toast('买了一份复苏料理'); openPanel('bag'); } };
   rrow.append(useB, buyB);
   reviveCard.appendChild(rrow);
+  // 回血料理
+  const healRow = el('div','row'); healRow.style.cssText = 'gap:8px;margin-top:6px';
+  const hUse = el('button','btn ghost', `回血 ×${state.materials.healFood || 0}`);
+  hUse.disabled = !(state.materials.healFood > 0);
+  hUse.onclick = ()=>{ if(useHealFood()){ toast('全队回血 50%'); openPanel('bag'); updateHUD(); } };
+  const hBuy = el('button','btn ghost', `买回血（${HEAL_COST}🪙）`);
+  hBuy.disabled = state.mora < HEAL_COST;
+  hBuy.onclick = ()=>{ if(buyHealFood()){ toast('买了一份回血料理'); openPanel('bag'); } };
+  healRow.append(hUse, hBuy);
+  reviveCard.appendChild(healRow);
+  // 护盾料理
+  const gRow = el('div','row'); gRow.style.cssText = 'gap:8px;margin-top:6px';
+  const gUse = el('button','btn ghost', `护盾 ×${state.materials.guardFood || 0}`);
+  gUse.disabled = !(state.materials.guardFood > 0);
+  gUse.onclick = ()=>{ if(useGuardFood()){ G?.applyGuardFood?.(); toast('护盾料理生效'); openPanel('bag'); } };
+  const gBuy = el('button','btn ghost', `买护盾（${GUARD_COST}🪙）`);
+  gBuy.disabled = state.mora < GUARD_COST;
+  gBuy.onclick = ()=>{ if(buyGuardFood()){ toast('买了一份护盾料理'); openPanel('bag'); } };
+  gRow.append(gUse, gBuy);
+  reviveCard.appendChild(gRow);
   panel.appendChild(reviveCard);
 
   const w = el('div','card');

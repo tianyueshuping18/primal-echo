@@ -176,6 +176,7 @@ function boot(){
     teleport: (wp)=>{ player.x = (wp.tx+0.5)*world.ts; player.y = (wp.ty+0.5)*world.ts + 24; healAll(); },
     switchChapter,
     startTrial, endTrial, startRecall,
+    applyGuardFood: ()=>{ combat.playerShield = Math.min(0.6, (combat.playerShield || 0) + 0.3); },
     spawnPractice: (pair)=>{
       const [a, b] = Array.isArray(pair) ? pair : ['hydro', 'pyro'];
       combat.spawnDummy(a, player.x - 70, player.y + 10);

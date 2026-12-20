@@ -802,6 +802,18 @@ export class Combat {
 
   partyWipe(){
     state.stats.deaths++;
+    // 有复苏料理就自动用掉，不让玩家白跑一趟
+    if((state.materials.revive || 0) > 0){
+      const before = state.materials.revive;
+      this.reviveUsed = true;
+      state.materials.revive--;
+      for(const cid of Object.keys(state.chars)) if(state.chars[cid].owned) setHp(cid, 0.5);
+      this.enemies.length = 0; this.projectiles.length = 0; this.hazards = [];
+      toast('自动使用复苏料理，全队复活', 2800);
+      this.onPartyWipe?.();
+      save();
+      return;
+    }
     for(const cid of Object.keys(state.chars)) setHp(cid, 0.6);
     this.enemies.length = 0; this.projectiles.length = 0; this.hazards.length = 0;
     this.playerRef.x = this.spawnPoint?.x ?? this.playerRef.x;

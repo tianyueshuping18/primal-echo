@@ -108,6 +108,14 @@ const eN1 = combat.spawnEnemy('wanderer', player.x + 340, player.y);
 assert(eN1.maxHp > eN0.maxHp, '二周目：敌人血量提升 (' + eN0.maxHp + '→' + eN1.maxHp + ')');
 state.ng = 0;
 
+// 回血 / 护盾料理
+state.materials.healFood = 1;
+state.party.filter(Boolean).forEach(id=> st.setHp(id, 0.2));
+assert(st.useHealFood() === true, '回血料理：可使用');
+assert(st.hpOf(state.party.filter(Boolean)[0]) > 0.2, '回血料理：生命回复');
+state.mora = 5000;
+assert(st.buyGuardFood() === true, '护盾料理：可购买');
+
 // 复苏料理
 state.materials.revive = 1;
 state.party.filter(Boolean).forEach(id=> st.setHp(id, 0));
