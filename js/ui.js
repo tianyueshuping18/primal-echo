@@ -339,6 +339,7 @@ function panelBag(panel){
     <div class="stat"><span>🪙 摩拉</span><b>${fmt(state.mora)}</b></div>
     <div class="stat"><span>📖 冒险阅历</span><b>${fmt(state.books)}</b></div>
     <div class="stat"><span>✦ 星辉</span><b>${fmt(state.stella)}</b></div>
+    <div class="stat"><span>💠 元素晶核</span><b>${fmt(state.materials?.crystal || 0)}</b></div>
     <div class="stat"><span>击败敌人</span><b>${state.stats.kills}</b></div>
     <div class="stat"><span>开启宝箱</span><b>${state.stats.chests}</b></div>
     <div class="stat"><span>祈愿次数</span><b>${state.stats.wishes}</b></div>`;
@@ -435,8 +436,9 @@ function panelMenu(panel){
         移动：WASD / 方向键 / 左下摇杆<br>
         普通攻击：J 或 点击画面<br>
         元素战技：K / E　元素爆发：L / Q<br>
-        切换角色：1 / 2 / 3 / 4　互动：F<br>
-        冲刺：Shift / 空格　面板：C 队伍 · G 祈愿 · B 行囊 · M 地图
+        切换角色：1 / 2 / 3 / 4　互动：F　重击：H<br>
+        冲刺：Shift　闪避：空格　转视角：拖动　缩放：滚轮/双指<br>
+        面板：C 队伍 · G 祈愿 · B 行囊 · M 地图 · Esc 设置
       </div>
     </div>
     <div class="card">
@@ -659,7 +661,8 @@ function panelChar(panel, id){
   const up = el('button','btn', `升级 Lv.${cs.level} → ${levelCap(id) > cs.level ? cs.level+1 : '满'}`);
   up.disabled = !canLevel(id);
   up.onclick = ()=>{ if(doLevel(id)){ sfx.levelup(); openPanel('char', id); updateHUD(); } };
-  const asc = el('button','btn ghost', `突破（上限 ${levelCap(id)}${cs.asc<6?' → '+[0,20,40,50,70,80,90][cs.asc+1]:''}）`);
+  const ac = ascendCost(id);
+  const asc = el('button','btn ghost', `突破（${ac.books}📖 ${ac.mora}🪙${ac.crystal?' '+ac.crystal+'💠':''}）`);
   asc.disabled = !canAscend(id);
   asc.onclick = ()=>{ if(doAscend(id)){ sfx.levelup(); openPanel('char', id); updateHUD(); } };
   const gift = el('button','btn ghost', `赠礼（${giftCost(id)}🪙 → 好感 +1）`);

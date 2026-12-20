@@ -39,6 +39,7 @@ export function newState(seed=20261220){
     trial: { best: 0, runs: 0 },
     settings: { quality: 'high' },
     weapons: ['w1','w2'],
+    materials: { crystal: 0 },
     weaponRef: { w1:1, w2:1 },
     flags: { introSeen: false, created: false, bossHint: false, tut: {} },
   };
@@ -72,6 +73,7 @@ export function load(){
   state.settings = Object.assign({ quality: 'high' }, raw.settings || {});
   state.weapons = Array.isArray(raw.weapons) ? raw.weapons.slice() : ['w1','w2'];
   state.weaponRef = Object.assign({}, raw.weaponRef || {});
+  state.materials = Object.assign({ crystal: 0 }, raw.materials || {});
   for(const id of state.weapons) if(!state.weaponRef[id]) state.weaponRef[id] = 1;
   state.counters = Object.assign({ 1:{}, 2:{}, 3:{} }, raw.counters || {});
   for(const ch of [1,2,3]){
@@ -232,19 +234,28 @@ export function doLevel(id){
   state.books -= c.books; state.mora -= c.mora; cs.level++;
   save(); return true;
 }
-export function ascendCost(id){ const cs=state.chars[id]; return { mora: 450 * cs.asc * (cs.asc + 1), books: cs.asc * 2 }; }
+export function ascendCost(id){
+  const cs = state.chars[id];
+  return {
+    mora: 450 * cs.asc * (cs.asc + 1),
+    books: cs.asc * 2,
+    crystal: cs.asc >= 2 ? cs.asc * 2 : 0,   // 40 级之后的突破需要元素晶核
+  };
+}
 export function canAscend(id){
   const cs = state.chars[id];
   if(!cs || !cs.owned || cs.asc >= 6) return false;
   if(cs.level < levelCap(id)) return false;
   const c = ascendCost(id);
-  return state.mora >= c.mora && state.books >= c.books;
+  return state.mora >= c.mora && state.books >= c.books && (state.materials?.crystal || 0) >= (c.crystal || 0);
 }
 export function doAscend(id){
   const cs = state.chars[id];
   if(!canAscend(id)) return false;
   const c = ascendCost(id);
-  state.mora -= c.mora; state.books -= c.books; cs.asc++;
+  state.mora -= c.mora; state.books -= c.books;
+  if(c.crystal) state.materials.crystal = Math.max(0, (state.materials.crystal || 0) - c.crystal);
+  cs.asc++;
   save(); return true;
 }
 

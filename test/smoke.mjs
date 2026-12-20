@@ -89,6 +89,17 @@ st.doTalent(tid, 'skill'); st.doTalent(tid, 'skill');
 assert(st.talentOf(tid, 'skill') > t0, '天赋：战技专精可升级 (' + t0 + '→' + st.talentOf(tid,'skill') + ')');
 assert(st.talentMult(tid, 'skill') > 1, '天赋：专精提升倍率 (' + st.talentMult(tid,'skill').toFixed(2) + '×)');
 
+// 突破材料（元素晶核）
+const cid2 = st.ownedChars()[0].id;
+state.chars[cid2].asc = 2; state.chars[cid2].level = 40;
+state.mora = 999999; state.books = 999; state.materials.crystal = 0;
+assert(!st.canAscend(cid2), '突破：缺元素晶核时不能突破（40 级后）');
+state.materials.crystal = 20;
+assert(st.canAscend(cid2), '突破：晶核足够时可以突破');
+st.doAscend(cid2);
+assert(state.chars[cid2].asc === 3, '突破：消耗晶核并提升阶级');
+assert(state.materials.crystal < 20, '突破：晶核被扣除 (' + state.materials.crystal + ')');
+
 // 武器精炼
 const w0 = state.weapons[0];
 state.weaponRef[w0] = 1;      // 前面 120 抽可能已经把精炼顶满，这里重置再测

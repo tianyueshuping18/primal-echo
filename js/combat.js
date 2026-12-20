@@ -213,6 +213,8 @@ export class Combat {
     this.pushNumber(e.x, e.y - e.r - 20, '击败', '#b8f3c9', false, 1.1);
     for(let i=0;i<8;i++) this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:rnd(140,-140), vy:rnd(-40,-160), life:0.7, max:0.7, color:d.color });
     grant({ mora: d.mora, books: e.boss ? 6 : (chance(0.22) ? 1 : 0) });
+    if(e.boss) state.materials.crystal = (state.materials.crystal || 0) + 5;
+    else if(chance(0.08)) state.materials.crystal = (state.materials.crystal || 0) + 1;
     state.stats.kills++;
     addAffinity(activeId(), 1);
     const pr = noteProgress('kill');
