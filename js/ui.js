@@ -173,7 +173,10 @@ export function updateHUD(){
     btn.style.setProperty('--p', frac.toFixed(3));
     btn.classList.toggle('cooling', cd > 0);
     btn.style.setProperty('--ec', col(def.elem));
-    btn.innerHTML = `<div class="cdv"></div><span class="cdn">${cd>0? Math.ceil(cd) : 'E'}</span>`;
+    const cdTxt = cd > 0 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : 'E';
+    btn.innerHTML = `<div class="cdv"></div><span class="cdn">${cdTxt}</span>`;
+    btn.classList.toggle('justready', cd === 0 && (def.skill.cd - (G?.combat?.cd?.[cid+'_skill']||0)) < 0.2 && (G?.combat?.cd?.[cid+'_skill']||0) === 0 && (btn.dataset.ready || '') === '0');
+    btn.dataset.ready = cd > 0 ? '0' : '1';
     btn.title = def.skill.name;
   }
   const bb = $('#btnBurst');

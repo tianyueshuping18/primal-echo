@@ -39,6 +39,7 @@ const ghosts = [];
 const ripples = [];
 let lastLocName = '';
 let idleT = 0;
+let lastDragAt = 0;
 let fpsAvg = 60, fpsT = 0, autoQ = false;
 const trial = { active:false, wave:0, gap:0, back:{ x:0, y:0 } };
 const chamber = { active:false, stage:0, back:{ x:0, y:0 } };
@@ -588,6 +589,7 @@ function bindInput(target){
       camYaw = Math.atan2(Math.sin(camYaw), Math.cos(camYaw));
       camPitch = clamp(camPitch + (p.y - dragState.ly) * 0.003, 0.2, 0.95);
       dragState.lx = p.x; dragState.ly = p.y;
+      lastDragAt = performance.now();
     }
   };
   const onUp = (e)=>{
@@ -830,6 +832,7 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 
+let prevPX = null, prevPY = null;
 function update(dt, t){
   if(combat.hitstop > 0 && !reduceMotion()) dt *= 0.28;
   if(combat.slowmo > 0){ combat.slowmo -= dt; dt *= 0.4; }
@@ -882,17 +885,24 @@ function update(dt, t){
   player.atkCd = Math.max(0, player.atkCd - dt);
   if(player.dashT > 0 && Math.random() < 0.9) ghosts.push({ x: player.x, y: player.y, life: 0.26, max: 0.26, face: player.face });
 
-  // 相机方位：移动时自动回到背后视角
-  if(player.moving && Math.abs(camYaw) > 0.001){
+  // 相机方位：移动时自动回到背后视角（拖动后 1.2 秒再开始回正）
+  const sinceDrag = performance.now() - lastDragAt;
+  if(player.moving && sinceDrag > 1200 && Math.abs(camYaw) > 0.001){
     const target = 0;
     let d = ((target - camYaw + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI;
     camYaw += clamp(d, -1, 1) * Math.min(1, ROT_SPEED*dt);
     if(Math.abs(camYaw) < 0.004) camYaw = 0;
   }
 
-  // 相机
-  cam.x = lerp(cam.x, player.x, Math.min(1, dt*7));
-  cam.y = lerp(cam.y, player.y, Math.min(1, dt*7));
+  // 相机：朝移动方向前瞻一小段 + 临界阻尼跟随
+  if(prevPX === null){ prevPX = player.x; prevPY = player.y; }
+  const leadX = clamp((player.x - prevPX) / Math.max(dt, 0.001) * 0.12, -120, 120);
+  const leadY = clamp((player.y - prevPY) / Math.max(dt, 0.001) * 0.12, -120, 120);
+  prevPX = player.x; prevPY = player.y;
+  const camTX = player.x + leadX, camTY = player.y + leadY;
+  const k = Math.min(1, dt * 12);
+  cam.x = lerp(cam.x, camTX, k);
+  cam.y = lerp(cam.y, camTY, k);
   const span = Math.hypot(W, H) + 160;
   cam.x = world.pxW <= span ? world.pxW/2 : clamp(cam.x, span/2, world.pxW - span/2);
   cam.y = world.pxH <= span ? world.pxH/2 : clamp(cam.y, span/2, world.pxH - span/2);
