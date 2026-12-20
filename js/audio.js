@@ -115,8 +115,9 @@ export function stopAmbient(){ setAmbient('', false); }
 export const sfx = {
   hit(elem='none', crit=false){
     const t = ELEM_TONE[elem] || ELEM_TONE.none;
-    noise({ dur: crit ? 0.12 : 0.08, gain: crit ? 0.28 : 0.18, filter: t.noise });
-    tone({ freq: (crit? t.f*1.5 : t.f), type: t.type, dur: 0.07, gain: 0.14, slide: t.slide*0.4 });
+    const pv = 0.92 + Math.random()*0.16;     // 音高微扰，避免机关枪感
+    noise({ dur: crit ? 0.12 : 0.08, gain: crit ? 0.28 : 0.18, filter: t.noise * pv });
+    tone({ freq: (crit? t.f*1.5 : t.f) * pv, type: t.type, dur: 0.07, gain: 0.14, slide: t.slide*0.4 });
   },
   skill(elem='none'){
     const t = ELEM_TONE[elem] || ELEM_TONE.none;

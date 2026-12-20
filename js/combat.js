@@ -155,6 +155,13 @@ export class Combat {
     e.ky = (e.ky || 0) + Math.sin(Math.atan2(e.y - (this.playerRef?.y ?? e.y), e.x - (this.playerRef?.x ?? e.x))) * kb;
     e.stunT = Math.max(e.stunT || 0, isCrit ? 0.16 : 0.09);
     this.hitstop = Math.max(this.hitstop, isCrit ? 0.055 : 0.032);
+    // 命中火花：从受击点朝外迸出
+    const ang = Math.atan2(e.y - (this.playerRef?.y ?? e.y), e.x - (this.playerRef?.x ?? e.x));
+    for(let i=0;i<(isCrit?7:4);i++){
+      const a = ang + (Math.random()-0.5)*1.5;
+      const sp = 120 + Math.random()*160;
+      this.effects.push({ kind:'spark', x:e.x, y:e.y, vx:Math.cos(a)*sp, vy:Math.sin(a)*sp, life:0.28, max:0.28, color });
+    }
     this.shake = Math.max(this.shake, isCrit ? 5 : 2.6);
     sfx.hit(elem, isCrit);
     this.pushNumber(e.x + rnd(16,-16), e.y - e.r - 6, String(dmg), isCrit ? '#ffd166' : '#ffffff', isCrit);
@@ -815,6 +822,9 @@ export class Combat {
       const bump = Math.sin(e.wobble)*1.6;
       ctx.save();
       ctx.translate(x, y);
+      // 受击挤压：横向鼓、纵向压
+      const sq = e.hitFlash > 0 ? 1 + e.hitFlash * 0.9 : 1;
+      ctx.scale(sq, 2 - sq);
       // 影子
       ctx.fillStyle = 'rgba(0,0,0,.28)';
       ctx.beginPath(); ctx.ellipse(0, e.r*0.78, e.r*0.92, e.r*0.34, 0, 0, 7); ctx.fill();
