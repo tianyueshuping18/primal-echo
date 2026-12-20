@@ -1,0 +1,358 @@
+// ── 3D 渲染层（Three.js）────────────────────────────────────────
+// 玩法逻辑仍然是 2D 平面坐标；这里把 (x,y) 映射到 (X,0,Z)，只是换了个镜头。
+import * as THREE from '../vendor/three.module.min.js';
+
+const T = { WATER:0, SAND:1, GRASS:2, STONE:3, TREE:4, ROCK:5 };
+const TILE_COLORS = {
+  [T.WATER]: 0x14375c, [T.SAND]: 0xcbb98c, [T.GRASS]: 0x3f7a4a,
+  [T.STONE]: 0x6a7484, [T.TREE]: 0x2f6b3f, [T.ROCK]: 0x7b8794,
+};
+const ELEM_HEX = {
+  pyro:0xff7a4d, hydro:0x4dbcff, electro:0xc08bff, cryo:0x9fe8ff,
+  anemo:0x66e0b0, geo:0xffcf5c, dendro:0x9be05a, none:0xd8e6f8,
+};
+
+export class ThreeView {
+  static available(){
+    try{
+      if(typeof window === 'undefined') return false;
+      if(typeof window.WebGLRenderingContext === 'undefined') return false;
+      const c = document.createElement('canvas');
+      const gl = c.getContext('webgl2') || c.getContext('webgl');
+      return !!gl && typeof gl.getParameter === 'function';
+    }catch(e){ return false; }
+  }
+
+  constructor(canvas, world, opts = {}){
+    this.canvas = canvas;
+    this.world = world;
+    this.ts = world.ts;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0b1626);
+    this.scene.fog = new THREE.Fog(0x0b1626, 16, 46);
+
+    this.camera = new THREE.PerspectiveCamera(52, window.innerWidth/window.innerHeight, 0.1, 200);
+    this.camera.position.set(0, 6, 10);
+
+    const hemi = new THREE.HemisphereLight(0xcfe3ff, 0x24331f, 1.15);
+    this.scene.add(hemi);
+    const dir = new THREE.DirectionalLight(0xffe7bd, 1.5);
+    dir.position.set(14, 22, 10);
+    dir.castShadow = false;
+    this.scene.add(dir);
+    const rim = new THREE.DirectionalLight(0x88aaff, 0.5);
+    rim.position.set(-12, 8, -10);
+    this.scene.add(rim);
+
+    this.enemyMeshes = new Map();
+    this.effectMeshes = [];
+    this.groundY = 0;
+    this.tmp = new THREE.Vector3();
+
+    this.buildWorld();
+    this.buildPlayer();
+    this.resize();
+  }
+
+  // 地图 → 3D
+  toX(x){ return (x - this.world.pxW/2) / this.ts; }
+  toZ(y){ return (y - this.world.pxH/2) / this.ts; }
+
+  buildWorld(){
+    const w = this.world.w, h = this.world.h;
+    const geo = new THREE.PlaneGeometry(w, h, w, h);
+    geo.rotateX(-Math.PI/2);
+    const pos = geo.attributes.position;
+    const colors = [];
+    const c = new THREE.Color();
+    for(let i=0;i<pos.count;i++){
+      const gx = pos.getX(i), gz = pos.getZ(i);
+      const tx = Math.min(w-1, Math.max(0, Math.floor(gx + w/2)));
+      const tz = Math.min(h-1, Math.max(0, Math.floor(gz + h/2)));
+      const t = this.world.tileAt(tx, tz);
+      let y = 0;
+      if(t === T.WATER) y = -0.55;
+      else if(t === T.SAND) y = -0.12;
+      else if(t === T.STONE) y = 0.28;
+      else if(t === T.ROCK) y = 0.12;
+      else if(t === T.TREE) y = 0.05;
+      pos.setY(i, y);
+      c.setHex(TILE_COLORS[t] ?? 0x3f7a4a);
+      const shade = 0.86 + ((tx*73856093 ^ tz*19349663) >>> 0) % 100 / 100 * 0.28;
+      c.multiplyScalar(shade);
+      colors.push(c.r, c.g, c.b);
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.ground = new THREE.Mesh(geo, mat);
+    this.ground.position.set(0, 0, 0);
+    this.scene.add(this.ground);
+
+    // 水面
+    const waterGeo = new THREE.PlaneGeometry(w*1.4, h*1.4, 1, 1);
+    waterGeo.rotateX(-Math.PI/2);
+    this.water = new THREE.Mesh(waterGeo, new THREE.MeshPhongMaterial({
+      color: 0x2c6ea8, transparent: true, opacity: 0.42, shininess: 90, specular: 0x88bbff,
+    }));
+    this.water.position.y = -0.42;
+    this.scene.add(this.water);
+
+    // 树 / 岩石（实例化）
+    const trees = [], rocks = [];
+    for(let ty=0; ty<h; ty++) for(let tx=0; tx<w; tx++){
+      const t = this.world.tileAt(tx, ty);
+      if(t === T.TREE) trees.push([tx, ty]);
+      else if(t === T.ROCK) rocks.push([tx, ty]);
+    }
+    this.addInstanced(trees, new THREE.ConeGeometry(0.46, 1.5, 7), 0x36794a, 0.85, 0.55);
+    this.addInstanced(trees, new THREE.CylinderGeometry(0.1, 0.13, 0.6, 5), 0x4a3524, 0.2, 0);
+    this.addInstanced(rocks, new THREE.DodecahedronGeometry(0.42, 0), 0x8b95a3, 0.35, 0.2);
+
+    this.buildPois();
+  }
+
+  addInstanced(list, geometry, color, yBase, jitter){
+    if(!list.length) return;
+    const mat = new THREE.MeshLambertMaterial({ color });
+    const mesh = new THREE.InstancedMesh(geometry, mat, list.length);
+    const m = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const s = new THREE.Vector3(1,1,1);
+    const p = new THREE.Vector3();
+    list.forEach(([tx, ty], i)=>{
+      const r = ((tx*92837111 ^ ty*689287499) >>> 0) % 1000 / 1000;
+      p.set(tx - this.world.w/2 + 0.5 + (r-0.5)*0.4, yBase, ty - this.world.h/2 + 0.5 + (r-0.5)*0.4);
+      q.setFromAxisAngle(new THREE.Vector3(0,1,0), r*Math.PI*2);
+      s.setScalar(0.8 + r*jitter);
+      m.compose(p, q, s);
+      mesh.setMatrixAt(i, m);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(mesh);
+  }
+
+  buildPois(){
+    this.poiMeshes = [];
+    for(const p of this.world.pois){
+      const g = new THREE.Group();
+      const X = p.tx - this.world.w/2 + 0.5, Z = p.ty - this.world.h/2 + 0.5;
+      g.position.set(X, 0, Z);
+      if(p.type === 'camp'){
+        const tent = new THREE.Mesh(new THREE.ConeGeometry(0.8, 1.1, 4), new THREE.MeshLambertMaterial({ color: 0xc8a56a }));
+        tent.position.y = 0.55; g.add(tent);
+        const fire = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffb347 }));
+        fire.position.set(0.9, 0.25, 0.5); g.add(fire);
+        this.fireMesh = fire;
+      } else if(p.type === 'waypoint'){
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 1.9, 6),
+          new THREE.MeshPhongMaterial({ color: 0x9fd8ff, emissive: 0x2a6f9e, shininess: 80, transparent: true, opacity: 0.9 }));
+        pillar.position.y = 0.95; g.add(pillar);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.05, 6, 18),
+          new THREE.MeshBasicMaterial({ color: 0x8fd8ff }));
+        ring.rotation.x = Math.PI/2; ring.position.y = 0.06; g.add(ring);
+      } else if(p.type === 'totem'){
+        const stone = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.5, 0.42),
+          new THREE.MeshLambertMaterial({ color: p.lit ? 0xd9b877 : 0x6f7f95 }));
+        stone.position.y = 0.75; g.add(stone);
+        const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.22, 0),
+          new THREE.MeshBasicMaterial({ color: p.lit ? 0xffe6a8 : 0x8fa3bb }));
+        crystal.position.y = 1.75; g.add(crystal);
+        if(p.lit){
+          const light = new THREE.PointLight(0xffd98a, 1.4, 6);
+          light.position.y = 1.7; g.add(light);
+        }
+      } else if(p.type === 'chest'){
+        if(p.opened){ continue; }
+        const box = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.36, 0.4),
+          new THREE.MeshLambertMaterial({ color: 0xb8873f }));
+        box.position.y = 0.22; g.add(box);
+        const lid = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.12, 0.44),
+          new THREE.MeshPhongMaterial({ color: 0xffd88f, emissive: 0x6b4a12 }));
+        lid.position.y = 0.44; g.add(lid);
+      } else if(p.type === 'npc'){
+        const col = p.npc === 'mo' ? ELEM_HEX.electro : 0x8fe8c8;
+        const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.6, 4, 8),
+          new THREE.MeshLambertMaterial({ color: col }));
+        body.position.y = 0.62; g.add(body);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8),
+          new THREE.MeshLambertMaterial({ color: 0xf3e2c8 }));
+        head.position.y = 1.18; g.add(head);
+        g.userData.npc = p.npc;
+      } else if(p.type === 'boss'){
+        if(p.dead) continue;
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 12),
+          new THREE.MeshPhongMaterial({ color: 0x2a1e4a, emissive: 0x3a2a66, shininess: 40 }));
+        eye.position.y = 1.5; g.add(eye);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 10),
+          new THREE.MeshBasicMaterial({ color: 0xc9a6ff }));
+        pupil.position.set(0, 1.5, 0.95); g.add(pupil);
+        const halo = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.05, 6, 24),
+          new THREE.MeshBasicMaterial({ color: 0xa98bff, transparent: true, opacity: 0.7 }));
+        halo.rotation.x = Math.PI/2; halo.position.y = 1.5; g.add(halo);
+        this.bossMesh = eye;
+      }
+      g.userData.poi = p;
+      this.scene.add(g);
+      this.poiMeshes.push(g);
+    }
+  }
+
+  refreshPois(){
+    for(const g of this.poiMeshes || []) this.scene.remove(g);
+    this.poiMeshes = [];
+    this.buildPois();
+  }
+
+  buildPlayer(){
+    const g = new THREE.Group();
+    this.bodyMat = new THREE.MeshLambertMaterial({ color: 0x33496b });
+    this.hairMat = new THREE.MeshLambertMaterial({ color: 0xffd9a8 });
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 0.62, 4, 10), this.bodyMat);
+    body.position.y = 0.66; g.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), new THREE.MeshLambertMaterial({ color: 0xf7e6cd }));
+    head.position.y = 1.22; g.add(head);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12, 0, Math.PI*2, 0, Math.PI*0.62), this.hairMat);
+    hair.position.y = 1.26; g.add(hair);
+    const cape = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.8, 6, 1, true),
+      new THREE.MeshLambertMaterial({ color: 0x243b5a, side: THREE.DoubleSide }));
+    cape.position.set(0, 0.72, -0.18); cape.rotation.x = 0.12; g.add(cape);
+    this.weaponMesh = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.0, 0.16),
+      new THREE.MeshPhongMaterial({ color: 0xdfe8f5, shininess: 90 }));
+    this.weaponMesh.position.set(0.3, 0.8, 0.1);
+    this.weaponMesh.rotation.z = -0.3; g.add(this.weaponMesh);
+    this.playerRoot = g;
+    this.scene.add(g);
+  }
+
+  setCharacter(def){
+    if(!def) return;
+    const c = ELEM_HEX[def.elem] ?? 0xffffff;
+    if(this._defId === def.id) return;
+    this._defId = def.id;
+    this.bodyMat.color.setHex(c).lerp(new THREE.Color(0x141c2a), 0.55);
+    const hairCol = def.id === 'lin' ? 0xff8a5c : def.id === 'lan' ? 0x7fd0ff :
+      def.id === 'ji' ? 0xbfeeff : def.id === 'chi' ? 0xff6a4a : 0xffd9a8;
+    this.hairMat.color.setHex(hairCol);
+    const w = def.weapon;
+    this.weaponMesh.geometry.dispose();
+    this.weaponMesh.geometry = w === '双手剑' ? new THREE.BoxGeometry(0.1, 1.35, 0.26)
+      : w === '长柄' ? new THREE.CylinderGeometry(0.03, 0.03, 2.0, 6)
+      : w === '弓' ? new THREE.TorusGeometry(0.34, 0.03, 5, 14, Math.PI*1.2)
+      : w === '法器' ? new THREE.OctahedronGeometry(0.2, 0)
+      : new THREE.BoxGeometry(0.07, 1.05, 0.14);
+  }
+
+  syncEnemies(combat){
+    const live = new Set();
+    for(const e of combat.enemies){
+      if(e.dead) continue;
+      live.add(e.id);
+      let mesh = this.enemyMeshes.get(e.id);
+      if(!mesh){
+        const col = ELEM_HEX[e.elem] ?? 0xcccccc;
+        if(e.boss){
+          mesh = new THREE.Mesh(new THREE.SphereGeometry(1.15, 18, 14),
+            new THREE.MeshPhongMaterial({ color: col, emissive: 0x2a1a4a, shininess: 50 }));
+          mesh.position.y = 1.5;
+        } else if(e.type.startsWith('slime')){
+          mesh = new THREE.Mesh(new THREE.SphereGeometry(e.r/40 + 0.18, 12, 10),
+            new THREE.MeshPhongMaterial({ color: col, shininess: 70, transparent: true, opacity: 0.92 }));
+          mesh.scale.y = 0.8; mesh.position.y = 0.3;
+        } else {
+          const grp = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.55, 4, 8),
+            new THREE.MeshLambertMaterial({ color: 0x3a4657 }));
+          body.position.y = 0.6; grp.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8),
+            new THREE.MeshLambertMaterial({ color: col }));
+          head.position.y = 1.1; grp.add(head);
+          mesh = grp;
+        }
+        mesh.userData.enemy = e;
+        this.scene.add(mesh);
+        this.enemyMeshes.set(e.id, mesh);
+      }
+      mesh.position.x = e.x / this.ts - this.world.pxW/this.ts/2;
+      mesh.position.z = e.y / this.ts - this.world.pxH/this.ts/2;
+      const hurt = e.hitFlash > 0;
+      mesh.traverse?.(o=>{ if(o.material && o.material.emissive) o.material.emissive.setHex(hurt ? 0xffffff : 0x000000); });
+      const s = e.boss ? 1 : 1;
+      mesh.scale.setScalar(hurt ? s*1.08 : s);
+    }
+    for(const [id, mesh] of this.enemyMeshes){
+      if(!live.has(id)){ this.scene.remove(mesh); this.enemyMeshes.delete(id); }
+    }
+  }
+
+  spawnEffects(combat){
+    for(const fx of combat.effects){
+      if(fx._3d) continue;
+      fx._3d = true;
+      const col = fx.color ? new THREE.Color(fx.color).getHex() : 0xffe9b0;
+      if(fx.kind === 'ring' || fx.kind === 'burst'){
+        const geo = new THREE.TorusGeometry((fx.r || 60)/40, 0.06, 5, 20);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.8 }));
+        m.rotation.x = Math.PI/2;
+        m.position.set(fx.x/this.ts - this.world.pxW/this.ts/2, 0.2, fx.y/this.ts - this.world.pxH/this.ts/2);
+        this.scene.add(m);
+        this.effectMeshes.push({ mesh: m, life: fx.life, max: fx.max, grow: 1.6 });
+      } else if(fx.kind === 'slash'){
+        const geo = new THREE.TorusGeometry((fx.r||60)/40, 0.07, 5, 12, 1.8);
+        const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.95 }));
+        m.rotation.x = Math.PI/2; m.rotation.z = -(fx.ang || 0);
+        m.position.set(fx.x/this.ts - this.world.pxW/this.ts/2, 0.5, fx.y/this.ts - this.world.pxH/this.ts/2);
+        this.scene.add(m);
+        this.effectMeshes.push({ mesh: m, life: fx.life, max: fx.max, grow: 1.1 });
+      }
+    }
+  }
+
+  updateEffects(dt){
+    for(let i=this.effectMeshes.length-1;i>=0;i--){
+      const e = this.effectMeshes[i];
+      e.life -= dt;
+      const k = Math.max(0, e.life / e.max);
+      e.mesh.material.opacity = k * 0.85;
+      e.mesh.scale.setScalar(1 + (1-k) * e.grow);
+      if(e.life <= 0){ this.scene.remove(e.mesh); e.mesh.geometry.dispose(); e.mesh.material.dispose(); this.effectMeshes.splice(i,1); }
+    }
+  }
+
+  updateCamera(dt, player, camYaw, moving){
+    const px = player.x / this.ts - this.world.pxW/this.ts/2;
+    const pz = player.y / this.ts - this.world.pxH/this.ts/2;
+    this.playerRoot.position.set(px, 0, pz);
+    // 面朝方向：2D 角度 → 3D 前向 (cos, 0, sin)
+    this.playerRoot.rotation.y = Math.PI/2 - player.face;
+    const dist = 8.6, height = 4.2;
+    const cx = px + Math.sin(camYaw) * dist;
+    const cz = pz + Math.cos(camYaw) * dist;
+    const target = this.tmp.set(cx, height, cz);
+    const smooth = 1 - Math.exp(-9 * dt);
+    this.camera.position.lerp(target, smooth);
+    this.camera.lookAt(px, 1.15, pz);
+    // 走动时轻微上下起伏
+    if(moving) this.playerRoot.position.y = Math.abs(Math.sin(player.anim)) * 0.06;
+  }
+
+  resize(){
+    const w = window.innerWidth, h = window.innerHeight;
+    this.renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  render(dt, { player, combat, camYaw, moving, def }){
+    this.setCharacter(def);
+    this.updateCamera(dt, player, camYaw, moving);
+    this.syncEnemies(combat);
+    this.spawnEffects(combat);
+    this.updateEffects(dt);
+    this.renderer.render(this.scene, this.camera);
+  }
+}

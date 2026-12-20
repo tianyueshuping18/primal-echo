@@ -23,6 +23,11 @@
 | 转动视角 | 鼠标拖动画面 | 手指拖动画面 |
 | 面板 | C 队伍 · G 祈愿 · B 行囊 · M 地图 · Esc 设置 | 右侧小按钮 |
 
+## 3D 模式（实验）
+- 设置面板 → 「切换 2D / 3D」，或在网址后加 `?mode=3d`。
+- 用 Three.js（已随仓库内置 `vendor/three.module.min.js`，MIT）把同一套 2D 逻辑映射成第三人称 3D：地形抬升、水面、实例化树林、3D 角色/敌人/Boss、元素特效环。
+- 设备没有 WebGL 或渲染出错时自动回退 2D，不会白屏。
+
 ## 本地运行
 ```bash
 python3 -m http.server 8080      # 然后打开 http://localhost:8080

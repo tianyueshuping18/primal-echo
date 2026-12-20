@@ -288,6 +288,13 @@ body.portrait .rotate{display:grid}
   font-size:12px;color:#cfe0f6;border:1px solid rgba(140,180,235,.35);background:rgba(255,255,255,.05)}
 .stayportrait:active{transform:translateY(1px)}
 .cinput{user-select:text;-webkit-user-select:text}
+
+.hint3d{position:absolute;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  z-index:20;pointer-events:none;padding:7px 16px;border-radius:12px;font-size:12px;color:#ffe9bd;
+  background:rgba(8,16,28,.86);border:1px solid rgba(232,200,135,.5);opacity:0;transition:opacity .18s}
+.hint3d.show{opacity:1}
+.hitflash{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;transition:opacity .12s;
+  background:radial-gradient(circle at 50% 50%,rgba(255,60,60,0) 40%,rgba(255,40,40,.55) 100%)}
 </style>
 </head>
 <body>
@@ -328,6 +335,7 @@ body.portrait .rotate{display:grid}
 
   <div id="overlayRoot"></div>
   <div id="locBanner" class="locbanner"></div>
+  <div id="hint3d" class="hint3d"></div>
   <div id="toast"></div>
 
   <div class="rotate" id="rotateScreen">

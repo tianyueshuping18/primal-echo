@@ -39,6 +39,7 @@ function resize(){
   DPR = Math.min(2, window.devicePixelRatio || 1);
   canvas.width = Math.floor(W*DPR); canvas.height = Math.floor(H*DPR);
   canvas.style.width = W+'px'; canvas.style.height = H+'px';
+  if(view3d) view3d.resize();
   ctx.setTransform(DPR,0,0,DPR,0,0);
 }
 window.addEventListener('resize', resize);
@@ -68,6 +69,38 @@ function tryLandscape(){
 }
 
 // ── 初始化 ───────────────────────────────────────
+let view3d = null, ThreeViewClass = null, mode3d = false;
+function wantedMode(){
+  try{
+    const q = new URLSearchParams(location.search).get('mode');
+    if(q === '3d' || q === '2d') return q;
+    return localStorage.getItem('pe.mode') === '3d' ? '3d' : '2d';
+  }catch(e){ return '2d'; }
+}
+async function init3D(){
+  if(wantedMode() !== '3d') return false;
+  try{
+    const mod = await import('./three-view.js');
+    ThreeViewClass = mod.ThreeView;
+    if(!ThreeViewClass.available()){ toast('这台设备没有 WebGL，回到 2D 模式', 2600); return false; }
+    const c = document.createElement('canvas');
+    c.id = 'game3d';
+    c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none';
+    canvas.parentNode.insertBefore(c, canvas);
+    canvas.style.display = 'none';
+    view3d = new ThreeViewClass(c, world);
+    bindPointer(c);
+    mode3d = true;
+    document.body.classList.add('mode3d');
+    return true;
+  }catch(err){
+    console.warn('3D 初始化失败，回退 2D', err);
+    toast('3D 初始化失败，已回到 2D 模式', 2600);
+    view3d = null; mode3d = false;
+    return false;
+  }
+}
+
 function boot(){
   resize();
   const had = load();
@@ -99,9 +132,11 @@ function boot(){
     switchChapter,
     get chapter(){ return state.chapter },
   };
+  combat.onBossDead = ()=> view3d?.refreshPois?.();
   window.__game = game;
   initUI(game);
   updateHUD();
+  init3D().then(ok => { if(ok) toast('3D 模式已开启 · 拖动画面转视角', 2600); });
   requestAnimationFrame(loop);
   // 首次进入提示
   if(!state.flags.introSeen){
@@ -315,6 +350,7 @@ function interact(){
     sfx.chest();
     const r = noteProgress('chest');
     if(r?.done) setTimeout(()=>toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3000), 900);
+    view3d?.refreshPois?.();
     persist(); updateHUD();
   } else if(p.type === 'totem'){
     p.lit = true;
@@ -330,6 +366,7 @@ function interact(){
       grant({ primogems:120, books:2 });
       setTimeout(()=>toast('三碑共鸣，地脉馈赠：💎120 📖2', 3200), 1500);
     }
+    view3d?.refreshPois?.();
     persist(); updateHUD();
   } else if(p.type === 'waypoint'){
     healAll();
@@ -489,8 +526,26 @@ function locName(){
 
 // ── 渲染 ─────────────────────────────────────────
 function render(t){
-  ctx.clearRect(0,0,W,H);
   if(!world) return;
+  if(mode3d && view3d){
+    const dt = Math.min(0.05, (t - (render.lastT || t)));
+    render.lastT = t;
+    try{
+      view3d.render(dt, { player, combat, camYaw, moving: player.moving, def: activeDef() });
+      updateHint3D();
+      drawVignette2D();
+      return;
+    }catch(err){
+      console.warn('3D 渲染异常，切回 2D', err);
+      mode3d = false; view3d = null;
+      try{ localStorage.setItem('pe.mode','2d'); }catch(e){}
+      document.body.classList.remove('mode3d');
+      const c3 = document.getElementById('game3d'); if(c3) c3.style.display = 'none';
+      canvas.style.display = 'block';
+      toast('3D 渲染出错，已切回 2D', 3000);
+    }
+  }
+  ctx.clearRect(0,0,W,H);
   const sh = combat.shake || 0;
   const span = Math.hypot(W, H) + 160;
   ctx.save();
@@ -672,6 +727,30 @@ function drawPrompt(){
   ctx.beginPath(); ctx.roundRect(x-w/2, y-13, w, 26, 13); ctx.fill();
   ctx.strokeStyle = 'rgba(232,200,135,.6)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = '#ffe9bd'; ctx.textAlign = 'center'; ctx.fillText(label, x, y+4); ctx.textAlign = 'left';
+}
+
+function updateHint3D(){
+  const el2 = document.getElementById('hint3d');
+  if(!el2) return;
+  if(promptPoi){
+    const label = promptPoi.type==='chest' ? 'F 开启宝箱'
+      : promptPoi.type==='totem' ? 'F 共鸣方碑'
+      : promptPoi.type==='npc' ? `F 与${promptPoi.name || '对方'}对话`
+      : 'F 恢复';
+    el2.textContent = label;
+    el2.classList.add('show');
+  } else {
+    el2.classList.remove('show');
+  }
+}
+
+function drawVignette2D(){
+  let f = document.getElementById('hitflash');
+  if(!f){
+    f = document.createElement('div'); f.id = 'hitflash'; f.className = 'hitflash';
+    document.getElementById('app').appendChild(f);
+  }
+  f.style.opacity = combat.hitFlash > 0 ? String(Math.min(0.35, combat.hitFlash * 0.9)) : '0';
 }
 
 function drawVignette(t){

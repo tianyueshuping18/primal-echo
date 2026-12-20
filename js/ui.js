@@ -432,6 +432,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnImport" style="padding:6px 12px;font-size:12px">导入存档</button>
         <button class="btn ghost" id="btnDaily" style="padding:6px 12px;font-size:12px">每日委托</button>
         <button class="btn ghost" id="btnAch" style="padding:6px 12px;font-size:12px">成就</button>
+        <button class="btn ghost" id="btnMode" style="padding:6px 12px;font-size:12px">切换 2D / 3D</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -455,6 +456,15 @@ function panelMenu(panel){
       setVolume(next);
       vb.textContent = '音量：' + Math.round(next/0.28*100) + '%';
       sfx.ui();
+    };
+  }
+  const mb = panel.querySelector('#btnMode');
+  if(mb){
+    const is3d = localStorage.getItem('pe.mode') === '3d';
+    mb.textContent = is3d ? '当前 3D · 切回 2D' : '当前 2D · 试试 3D';
+    mb.onclick = ()=>{
+      try{ localStorage.setItem('pe.mode', is3d ? '2d' : '3d'); }catch(e){}
+      location.reload();
     };
   }
   const db = panel.querySelector('#btnDaily');

@@ -166,6 +166,7 @@ export class Combat {
     if(pr?.done) toast(`任务完成：${pr.quest.title}　${awardText(pr.reward)}`, 3000);
     if(e.boss){
       state.world.bossDead = true;
+      this.onBossDead?.();
       const bp = this.world.pois.find(p=>p.type==='boss'); if(bp) bp.dead = true;
       const r = noteProgress('boss');
       if(r?.done) toast(`任务完成：${r.quest.title}　${awardText(r.reward)}`, 3200);
