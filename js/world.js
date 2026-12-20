@@ -198,8 +198,10 @@ export class World {
   }
 
   // ── 渲染 ─────────────────────────────────────────
-  draw(ctx, cam, vw, vh, t){
+  // 相机空间绘制：原点 = 屏幕中心（由 main 施加旋转/平移）
+  draw(ctx, cam, span, t){
     const ts = this.ts;
+    const vw = span, vh = span;
     const x0 = Math.max(0, Math.floor((cam.x - vw/2)/ts)), x1 = Math.min(this.w-1, Math.ceil((cam.x + vw/2)/ts));
     const y0 = Math.max(0, Math.floor((cam.y - vh/2)/ts)), y1 = Math.min(this.h-1, Math.ceil((cam.y + vh/2)/ts));
     for(let ty=y0; ty<=y1; ty++){
@@ -207,7 +209,7 @@ export class World {
         const tt = this.tiles[this.idx(tx,ty)];
         const pal = this.paletteFor(tt);
         const hsh = ((tx*73856093) ^ (ty*19349663)) >>> 0;
-        const sx = tx*ts - cam.x + vw/2, sy = ty*ts - cam.y + vh/2;
+        const sx = tx*ts - cam.x, sy = ty*ts - cam.y;
         if(tt === T.WATER){
           const w = Math.sin(t*1.1 + tx*0.7 + ty*0.9)*0.5+0.5;
           ctx.fillStyle = w > 0.66 ? this.pal.water : pal[0];
@@ -238,8 +240,8 @@ export class World {
     }
     // 交互点
     for(const p of this.pois){
-      const sx = p.tx*ts + ts/2 - cam.x + vw/2, sy = p.ty*ts + ts/2 - cam.y + vh/2;
-      if(sx < -80 || sy < -80 || sx > vw+80 || sy > vh+80) continue;
+      const sx = p.tx*ts + ts/2 - cam.x, sy = p.ty*ts + ts/2 - cam.y;
+      if(sx < -vw/2-80 || sy < -vh/2-80 || sx > vw/2+80 || sy > vh/2+80) continue;
       this.drawPoi(ctx, p, sx, sy, t);
     }
   }

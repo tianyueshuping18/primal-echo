@@ -25,6 +25,8 @@ let W = 0, H = 0, DPR = Math.min(2, window.devicePixelRatio || 1);
 
 let world, combat;
 const cam = { x: 0, y: 0 };
+let camYaw = 0;                 // 相机方位角：拖动旋转，移动时自动回正
+const ROT_SPEED = 5.2;          // 回正速度（弧度/秒）
 const player = { x: 0, y: 0, r: 13, face: 0, speed: 196, stamina: 100, dashT: 0, dashX: 0, dashY: 0, atkCd: 0, moving: false, anim: 0 };
 const keys = new Set();
 let started = false, bossSpawned = false, lastSave = 0, hudT = 0, miniT = 0, promptPoi = null;
@@ -360,7 +362,9 @@ function update(dt, t){
   const m = Math.hypot(mx,my);
   player.moving = m > 0.12;
   if(player.moving){
-    const nx = mx/m, ny = my/m;
+    // 屏幕输入按相机方位旋转到世界方向
+    const a = -camYaw, ca = Math.cos(a), sa = Math.sin(a);
+    const nx = (mx*ca - my*sa)/m, ny = (mx*sa + my*ca)/m;
     let sp = player.speed;
     const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
     if(sprint && player.stamina > 1){ sp *= 1.62; player.stamina = Math.max(0, player.stamina - 26*dt); }
@@ -386,11 +390,20 @@ function update(dt, t){
   player.atkCd = Math.max(0, player.atkCd - dt);
   if(player.dashT > 0 && Math.random() < 0.9) ghosts.push({ x: player.x, y: player.y, life: 0.26, max: 0.26, face: player.face });
 
+  // 相机方位：移动时自动回到背后视角
+  if(player.moving && Math.abs(camYaw) > 0.001){
+    const target = 0;
+    let d = ((target - camYaw + Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI;
+    camYaw += clamp(d, -1, 1) * Math.min(1, ROT_SPEED*dt);
+    if(Math.abs(camYaw) < 0.004) camYaw = 0;
+  }
+
   // 相机
   cam.x = lerp(cam.x, player.x, Math.min(1, dt*7));
   cam.y = lerp(cam.y, player.y, Math.min(1, dt*7));
-  cam.x = world.pxW <= W ? world.pxW/2 : clamp(cam.x, W/2, world.pxW - W/2);
-  cam.y = world.pxH <= H ? world.pxH/2 : clamp(cam.y, H/2, world.pxH - H/2);
+  const span = Math.hypot(W, H) + 160;
+  cam.x = world.pxW <= span ? world.pxW/2 : clamp(cam.x, span/2, world.pxW - span/2);
+  cam.y = world.pxH <= span ? world.pxH/2 : clamp(cam.y, span/2, world.pxH - span/2);
 
   combat.update(dt, player);
   // 体力耗尽
@@ -479,12 +492,15 @@ function render(t){
   ctx.clearRect(0,0,W,H);
   if(!world) return;
   const sh = combat.shake || 0;
+  const span = Math.hypot(W, H) + 160;
   ctx.save();
+  ctx.translate(W/2, H/2);
   if(sh > 0.2) ctx.translate(rnd(sh, -sh), rnd(sh, -sh));
-  world.draw(ctx, cam, W, H, t);
+  ctx.rotate(-camYaw);
+  world.draw(ctx, cam, span, t);
   drawParticles();
   drawPlayer(t);
-  combat.draw(ctx, cam, W, H, t);
+  combat.draw(ctx, cam, span, t);
   ctx.restore();
   drawPrompt();
   drawVignette(t);
@@ -496,7 +512,7 @@ function drawParticles(){
     const a = clamp(p.life/p.max, 0, 1) * 0.5;
     ctx.globalAlpha = a;
     ctx.fillStyle = '#ffe9b8';
-    ctx.beginPath(); ctx.arc(p.x - cam.x + W/2, p.y - cam.y + H/2, p.r, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x - cam.x, p.y - cam.y, p.r, 0, 7); ctx.fill();
   }
   ctx.globalAlpha = 1;
 }
@@ -544,7 +560,7 @@ function drawWeapon(ctx, weapon, c, t){
 }
 
 function drawHeroGfx(c, o){
-  const { x, y, def, look, gender='f', face=0, bob=0, t=0, withWeapon=true, scale=1 } = o;
+  const { x, y, def, look, gender='f', face=0, bob=0, t=0, withWeapon=true, scale=1, back=false } = o;
   const elemCol = ELEMENTS[def.elem].color;
   c.save();
   c.translate(x, y);
@@ -578,26 +594,40 @@ function drawHeroGfx(c, o){
   c.beginPath(); c.arc(0, -13+bob, 7.2, 0, 7); c.fill();
   // 头发（性别差异）
   c.fillStyle = look.hair;
-  c.beginPath(); c.arc(0, -15.5+bob, 7.6, Math.PI*1.02, Math.PI*1.98); c.fill();
-  if(gender === 'f'){
-    c.beginPath(); c.ellipse(-6.6, -10+bob, 2.4, 5.6, .32, 0, 7); c.fill();
-    c.beginPath(); c.ellipse(6.6, -10+bob, 2.4, 5.6, -.32, 0, 7); c.fill();
-    c.beginPath(); c.moveTo(-7.4,-14+bob); c.quadraticCurveTo(0,-24+bob, 7.4,-14+bob); c.closePath(); c.fill();
+  if(back){
+    // 背面：整颗后脑的头发 + 后颈
+    c.beginPath(); c.arc(0, -13+bob, 7.9, 0, 7); c.fill();
+    if(gender === 'f'){
+      c.beginPath(); c.ellipse(0, -6+bob, 7.2, 9, 0, 0, 7); c.fill();
+      c.beginPath(); c.ellipse(-6.8, -10+bob, 2.4, 5.8, .3, 0, 7); c.fill();
+      c.beginPath(); c.ellipse(6.8, -10+bob, 2.4, 5.8, -.3, 0, 7); c.fill();
+    } else {
+      c.beginPath(); c.ellipse(0, -9+bob, 7.4, 6, 0, 0, 7); c.fill();
+    }
   } else {
-    c.beginPath(); c.ellipse(-5.6, -13.4+bob, 2.2, 3.4, .3, 0, 7); c.fill();
-    c.beginPath(); c.ellipse(5.6, -13.4+bob, 2.2, 3.4, -.3, 0, 7); c.fill();
+    c.beginPath(); c.arc(0, -15.5+bob, 7.6, Math.PI*1.02, Math.PI*1.98); c.fill();
+    if(gender === 'f'){
+      c.beginPath(); c.ellipse(-6.6, -10+bob, 2.4, 5.6, .32, 0, 7); c.fill();
+      c.beginPath(); c.ellipse(6.6, -10+bob, 2.4, 5.6, -.32, 0, 7); c.fill();
+      c.beginPath(); c.moveTo(-7.4,-14+bob); c.quadraticCurveTo(0,-24+bob, 7.4,-14+bob); c.closePath(); c.fill();
+    } else {
+      c.beginPath(); c.ellipse(-5.6, -13.4+bob, 2.2, 3.4, .3, 0, 7); c.fill();
+      c.beginPath(); c.ellipse(5.6, -13.4+bob, 2.2, 3.4, -.3, 0, 7); c.fill();
+    }
   }
-  // 眼睛
-  const ex = Math.cos(face)*1.6, ey = Math.sin(face)*1.2;
-  c.fillStyle = '#2a2233';
-  c.beginPath(); c.arc(-2.4+ex, -12+ey+bob, 1.1, 0, 7); c.arc(2.4+ex, -12+ey+bob, 1.1, 0, 7); c.fill();
+  // 眼睛（背面不画）
+  if(!back){
+    const ex = Math.cos(face)*1.6, ey = Math.sin(face)*1.2;
+    c.fillStyle = '#2a2233';
+    c.beginPath(); c.arc(-2.4+ex, -12+ey+bob, 1.1, 0, 7); c.arc(2.4+ex, -12+ey+bob, 1.1, 0, 7); c.fill();
+  }
   // 武器
   if(withWeapon) drawWeapon(c, def.weapon, elemCol, t);
   c.restore();
 }
 
 function drawPlayer(t){
-  const x = player.x - cam.x + W/2, y = player.y - cam.y + H/2;
+  const x = player.x - cam.x, y = player.y - cam.y;
   const def = activeDef();
   const look = LOOK[def.id] || { hair:'#e8c887', cloth:'#1b2a3d', trim:'#ffffff' };
   const gender = state.profile?.gender === 'm' ? 'm' : 'f';
@@ -608,11 +638,14 @@ function drawPlayer(t){
     const a = clamp(g.life/g.max, 0, 1);
     ctx.globalAlpha = a*0.32;
     ctx.fillStyle = ELEMENTS[def.elem].color;
-    ctx.beginPath(); ctx.ellipse(g.x - cam.x + W/2, g.y - cam.y + H/2 - 4, 8, 13, 0, 0, 7); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(g.x - cam.x, g.y - cam.y - 4, 8, 13, 0, 0, 7); ctx.fill();
     ctx.globalAlpha = 1;
   }
 
-  drawHeroGfx(ctx, { x, y, def, look, gender, face: player.face, bob, t });
+  // 背对相机时只看到背面：屏幕朝向 = 世界朝向 - 方位角
+  const sface = player.face - camYaw;
+  const back = Math.sin(sface) < -0.12;
+  drawHeroGfx(ctx, { x, y, def, look, gender, face: player.face - camYaw, bob, t, back });
 
   const hp = hpOf(activeId());
   if(hp < 1){
@@ -624,8 +657,11 @@ function drawPlayer(t){
 
 function drawPrompt(){
   if(!promptPoi) return;
-  const x = (promptPoi.tx+0.5)*world.ts - cam.x + W/2;
-  const y = (promptPoi.ty+0.5)*world.ts - cam.y + H/2 - 46;
+  const dx = (promptPoi.tx+0.5)*world.ts - cam.x;
+  const dy = (promptPoi.ty+0.5)*world.ts - cam.y;
+  const ca = Math.cos(-camYaw), sa = Math.sin(-camYaw);
+  const x = W/2 + dx*ca - dy*sa;
+  const y = H/2 + dx*sa + dy*ca - 46;
   const label = promptPoi.type==='chest' ? 'F 开启宝箱'
     : promptPoi.type==='totem' ? 'F 共鸣方碑'
     : promptPoi.type==='npc' ? `F 与${promptPoi.name || '对方'}对话`

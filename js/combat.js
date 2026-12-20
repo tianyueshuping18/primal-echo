@@ -552,9 +552,11 @@ export class Combat {
   }
 
   // ── 渲染 ─────────────────────────────────────────
-  draw(ctx, cam, vw, vh, t){
-    const sx = (e)=> e.x - cam.x + vw/2;
-    const sy = (e)=> e.y - cam.y + vh/2;
+  // 相机空间：原点 = 屏幕中心
+  draw(ctx, cam, span, t){
+    const vw = span, vh = span;
+    const sx = (e)=> e.x - cam.x;
+    const sy = (e)=> e.y - cam.y;
 
     // 领域
     for(const f of this.fields){
@@ -569,7 +571,7 @@ export class Combat {
     for(const e of this.enemies){
       if(e.dead) continue;
       const x = sx(e), y = sy(e);
-      if(x < -60 || y < -60 || x > vw+60 || y > vh+60) continue;
+      if(x < -vw/2-60 || y < -vh/2-60 || x > vw/2+60 || y > vh/2+60) continue;
       const bump = Math.sin(e.wobble)*1.6;
       ctx.save();
       ctx.translate(x, y);
@@ -671,7 +673,7 @@ export class Combat {
         ctx.globalAlpha = 1;
       } else if(fx.kind === 'spark'){
         ctx.globalAlpha = k; ctx.fillStyle = fx.color;
-        ctx.beginPath(); ctx.arc(fx.x - cam.x + vw/2, fx.y - cam.y + vh/2, 2.4*k+1, 0, 7); ctx.fill(); ctx.globalAlpha=1;
+        ctx.beginPath(); ctx.arc(fx.x - cam.x, fx.y - cam.y, 2.4*k+1, 0, 7); ctx.fill(); ctx.globalAlpha=1;
       }
     }
 
@@ -682,7 +684,7 @@ export class Combat {
       ctx.font = `${n.crit?700:600} ${Math.round((n.crit?20:15)*n.scale)}px system-ui`;
       ctx.textAlign = 'center';
       ctx.shadowColor = 'rgba(0,0,0,.7)'; ctx.shadowBlur = 4;
-      ctx.fillText(n.text, n.x - cam.x + vw/2, n.y - cam.y + vh/2);
+      ctx.fillText(n.text, n.x - cam.x, n.y - cam.y);
       ctx.shadowBlur = 0; ctx.textAlign='left'; ctx.globalAlpha = 1;
     }
   }

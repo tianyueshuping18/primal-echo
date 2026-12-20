@@ -1,6 +1,7 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
 import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE } from './data.js';
 import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain,
+         refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey,
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
@@ -150,6 +151,7 @@ export function openPanel(name, arg){
   root.innerHTML = ''; root.appendChild(wrap);
   const B = {
     party: panelParty, wish: panelWish, bag: panelBag, map: panelMap, menu: panelMenu, char: panelChar,
+    daily: panelDaily, ach: panelAch,
   }[name];
   if(B) B(panel, arg);
   panel.querySelectorAll('[data-close]').forEach(b=> b.onclick = closePanel);
@@ -428,6 +430,8 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnVolume" style="padding:6px 12px;font-size:12px">音量</button>
         <button class="btn ghost" id="btnExport" style="padding:6px 12px;font-size:12px">导出存档</button>
         <button class="btn ghost" id="btnImport" style="padding:6px 12px;font-size:12px">导入存档</button>
+        <button class="btn ghost" id="btnDaily" style="padding:6px 12px;font-size:12px">每日委托</button>
+        <button class="btn ghost" id="btnAch" style="padding:6px 12px;font-size:12px">成就</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -453,6 +457,10 @@ function panelMenu(panel){
       sfx.ui();
     };
   }
+  const db = panel.querySelector('#btnDaily');
+  if(db) db.onclick = ()=> openPanel('daily');
+  const hb = panel.querySelector('#btnAch');
+  if(hb) hb.onclick = ()=> openPanel('ach');
   const eb = panel.querySelector('#btnExport');
   if(eb) eb.onclick = ()=> panelSave(panel, 'export');
   const ib = panel.querySelector('#btnImport');
@@ -625,4 +633,49 @@ function panelSave(panel, mode){
   back.onclick = ()=> openPanel('menu');
   row.appendChild(back);
   panel.appendChild(row);
+}
+
+
+// ── 每日委托 ──────────────────────────────────────
+function panelDaily(panel){
+  panel.innerHTML = '';
+  refreshDaily();
+  head(panel, '每日委托', `${todayKey()} · 每天 0 点刷新，做完记得领奖`);
+  const grid = el('div','grid'); grid.style.gap = '10px';
+  for(const t of state.daily.tasks){
+    const card = el('div','card');
+    card.innerHTML = `
+      <div class="row spread"><div class="nm">${t.text}</div>
+        <span class="tag">${t.claimed ? '已领取' : (t.got||0) + '/' + t.need}</span></div>
+      <div class="bar" style="margin-top:8px"><i style="width:${Math.round((t.got||0)/t.need*100)}%"></i></div>
+      <div class="mini" style="margin-top:6px">奖励 ${awardText(t.reward)}</div>`;
+    const b = el('button','btn', t.claimed ? '已完成' : '领取奖励');
+    b.style.marginTop = '8px';
+    b.disabled = t.claimed || (t.got||0) < t.need;
+    b.onclick = ()=>{
+      const r = claimDaily(t.id);
+      if(r){ sfx.chest(); toast('领取成功　' + awardText(r), 2200); openPanel('daily'); updateHUD(); }
+    };
+    card.appendChild(b);
+    grid.appendChild(card);
+  }
+  panel.appendChild(grid);
+}
+
+// ── 成就 ─────────────────────────────────────────
+function panelAch(panel){
+  panel.innerHTML = '';
+  checkAchievements();
+  const got = ACHIEVEMENTS.filter(a=> state.ach[a.id]).length;
+  head(panel, '成就', `已解锁 ${got}/${ACHIEVEMENTS.length}`);
+  const grid = el('div','grid cards');
+  for(const a of ACHIEVEMENTS){
+    const done = !!state.ach[a.id];
+    const card = el('div','card' + (done ? ' s5' : ''));
+    card.innerHTML = `
+      <div class="nm" style="color:${done ? '#ffe0a3' : '#93a7c4'}">${done ? '✦ ' : '· '}${a.name}</div>
+      <div class="mini" style="margin-top:4px">${a.desc}</div>`;
+    grid.appendChild(card);
+  }
+  panel.appendChild(grid);
 }

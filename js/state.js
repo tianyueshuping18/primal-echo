@@ -33,6 +33,8 @@ export function newState(seed=20261220){
     stats: { kills: 0, chests: 0, wishes: 0, deaths: 0 },
     counters: { 1:{ kill:0, totem:0, chest:0, boss:0, talk:{} },
                 2:{ kill:0, totem:0, chest:0, boss:0, talk:{} } },
+    daily: { date:'', tasks:[] },
+    ach: {},
     flags: { introSeen: false, created: false, bossHint: false },
   };
 }
@@ -57,6 +59,8 @@ export function load(){
   state.profile = Object.assign({ name:'回响者', gender:'f' }, raw.profile || {});
   if(!state.worlds[state.chapter]) state.worlds[state.chapter] = { opened:[], totems:[], bossDead:false };
   state.stats = Object.assign(base.stats, raw.stats || {});
+  state.daily = Object.assign({ date:'', tasks:[] }, raw.daily || {});
+  state.ach = Object.assign({}, raw.ach || {});
   state.counters = Object.assign({ 1:{}, 2:{} }, raw.counters || {});
   for(const ch of [1,2]){
     const c = Object.assign({ kill:0, totem:0, chest:0, boss:0, talk:{} }, state.counters[ch] || {});
@@ -204,6 +208,8 @@ export function noteProgress(type, n=1, npc=null){
     syncQuest();
     return { done:true, quest:q, reward:r };
   }
+  dailyProgress(type, n);
+  checkAchievements();
   // 任务没对上，但计数器涨了：后面轮到这类任务时自动结算
   save();
   return { done:false, quest:q, cur: q ? Math.min(counterValue(q), q.goal.n) : 0, need: q ? q.goal.n : 0 };
@@ -225,3 +231,63 @@ export function ownedChars(){ return CHARS.filter(c => state.chars[c.id]?.owned)
 // 队伍共用血量池的补充：只保存 0-1 的百分比
 export function hpOf(id){ return clamp(state.chars[id]?.hp ?? 1, 0, 1); }
 export function setHp(id, v){ if(state.chars[id]) state.chars[id].hp = clamp(v, 0, 1); }
+
+
+// ── 每日委托 ─────────────────────────────────────
+const DAILY_POOL = [
+  { id:'dk', type:'kill',  need:6,  text:'清剿 6 名荒原敌人', reward:{ primogems:60, mora:600, books:1 } },
+  { id:'dc', type:'chest', need:2,  text:'开启 2 个宝箱',      reward:{ primogems:50, mora:500, books:1 } },
+  { id:'dt', type:'totem', need:1,  text:'与 1 座方碑共鸣',    reward:{ primogems:50, mora:400, books:1 } },
+  { id:'db', type:'boss',  need:1,  text:'击败 1 名首领',      reward:{ primogems:120, mora:1200, books:2 } },
+  { id:'dtalk', type:'talk', need:2, text:'与营地的人聊 2 次', reward:{ primogems:40, mora:300, books:1 } },
+];
+export function todayKey(){ const d = new Date(); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; }
+export function refreshDaily(){
+  if(state.daily.date === todayKey() && state.daily.tasks.length) return false;
+  const pool = DAILY_POOL.slice();
+  const picked = [];
+  for(let i=0;i<3 && pool.length;i++){
+    picked.push(Object.assign({ got:0, claimed:false, base: 0 }, pool.splice(Math.floor(Math.random()*pool.length),1)[0]));
+  }
+  state.daily = { date: todayKey(), tasks: picked };
+  save();
+  return true;
+}
+export function dailyProgress(type, n=1){
+  refreshDaily();
+  for(const t of state.daily.tasks){
+    if(t.claimed || t.type !== type) continue;
+    t.got = Math.min(t.need, (t.got||0) + n);
+  }
+  save();
+}
+export function claimDaily(id){
+  const t = state.daily.tasks.find(x=>x.id===id);
+  if(!t || t.claimed || t.got < t.need) return null;
+  t.claimed = true; grant(t.reward); save(); return t.reward;
+}
+
+// ── 成就 ─────────────────────────────────────────
+export const ACHIEVEMENTS = [
+  { id:'first_blood', name:'初次回响', desc:'击败第一个敌人', test:()=> (state.counters[state.chapter]?.kill||0) >= 1 || state.stats.kills >= 1 },
+  { id:'slayer',      name:'荒原清道夫', desc:'累计击败 25 名敌人', test:()=> state.stats.kills >= 25 },
+  { id:'box',         name:'拾荒者的眼', desc:'累计开启 10 个宝箱', test:()=> state.stats.chests >= 10 },
+  { id:'totem3',      name:'三碑共鸣', desc:'点亮任意章节的全部方碑', test:()=> (state.counters[state.chapter]?.totem||0) >= 3 },
+  { id:'boss1',       name:'摘眼者', desc:'击败序章首领', test:()=> !!(state.worlds[1] && state.worlds[1].bossDead) },
+  { id:'boss2',       name:'石心之下', desc:'击败第二章首领', test:()=> !!(state.worlds[2] && state.worlds[2].bossDead) },
+  { id:'wish10',      name:'万有一握', desc:'累计祈愿 10 次', test:()=> state.stats.wishes >= 10 },
+  { id:'wish90',      name:'保底的胜利', desc:'累计祈愿 90 次', test:()=> state.stats.wishes >= 90 },
+  { id:'lv40',        name:'渐入佳境', desc:'任意角色达到 40 级', test:()=> Object.values(state.chars).some(c=> c.owned && c.level >= 40) },
+  { id:'five',        name:'一线生机', desc:'任意角色达到 5 命', test:()=> Object.values(state.chars).some(c=> c.owned && c.cons >= 5) },
+];
+export function checkAchievements(){
+  const got = [];
+  for(const a of ACHIEVEMENTS){
+    if(state.ach[a.id]) continue;
+    let pass = false;
+    try{ pass = !!a.test(); }catch(e){ pass = false; }
+    if(pass){ state.ach[a.id] = Date.now(); got.push(a); }
+  }
+  if(got.length) save();
+  return got;
+}
