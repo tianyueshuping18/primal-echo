@@ -10,7 +10,7 @@ import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLeve
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
 import { CHAPTERS, CHAPTER_COUNT } from './chapters.js';
 const NPCS = Object.fromEntries(Object.values(CHAPTERS).flatMap(c=> Object.entries(c.npcs || {})).map(([id,n])=> [id, n]));
-import { sfx, setAudio, audioOn, setVolume, audioVolume } from './audio.js';
+import { sfx, setAudio, audioOn, setVolume, audioVolume, setBusVolume } from './audio.js';
 import { el, $, fmt, clamp, toast, isTouch, store } from './util.js';
 import { SAVE_KEY } from './state.js';
 
@@ -478,6 +478,8 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnRecall" style="padding:6px 12px;font-size:12px">首领回忆</button>
         <button class="btn ghost" id="btnCodex" style="padding:6px 12px;font-size:12px">资料馆</button>
         <button class="btn ghost" id="btnMotion" style="padding:6px 12px;font-size:12px">动态效果：开</button>
+        <button class="btn ghost" id="btnSfxVol" style="padding:6px 12px;font-size:12px">音效 100%</button>
+        <button class="btn ghost" id="btnAmbVol" style="padding:6px 12px;font-size:12px">环境音 100%</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -503,6 +505,34 @@ function panelMenu(panel){
       sfx.ui();
     };
   }
+  const sv = panel.querySelector('#btnSfxVol');
+  const av = panel.querySelector('#btnAmbVol');
+  const volCfg = (state.settings.audio = state.settings.audio || { sfx: 1, ambient: 1 });
+  if(sv){
+    sv.textContent = '音效 ' + Math.round(volCfg.sfx*100) + '%';
+    sv.onclick = ()=>{
+      const steps = [1, 0.6, 0.3];
+      const i = steps.findIndex(v=> Math.abs(v - volCfg.sfx) < 0.01);
+      volCfg.sfx = steps[(i + 1) % steps.length];
+      state.settings.audio = volCfg; save();
+      setBusVolume('sfx', volCfg.sfx);
+      sv.textContent = '音效 ' + Math.round(volCfg.sfx*100) + '%';
+      sfx.ui();
+    };
+  }
+  if(av){
+    av.textContent = '环境音 ' + Math.round(volCfg.ambient*100) + '%';
+    av.onclick = ()=>{
+      const steps = [1, 0.5, 0];
+      const i = steps.findIndex(v=> Math.abs(v - volCfg.ambient) < 0.01);
+      volCfg.ambient = steps[(i + 1) % steps.length];
+      state.settings.audio = volCfg; save();
+      setBusVolume('ambient', volCfg.ambient);
+      av.textContent = '环境音 ' + Math.round(volCfg.ambient*100) + '%';
+    };
+  }
+  if(volCfg.sfx !== undefined) setBusVolume('sfx', volCfg.sfx);
+  if(volCfg.ambient !== undefined) setBusVolume('ambient', volCfg.ambient);
   const mob = panel.querySelector('#btnMotion');
   if(mob){
     const on = !state.settings?.reduceMotion;

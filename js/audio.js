@@ -1,5 +1,5 @@
 // ── 程序化音效（WebAudio，无资源文件）───────────────────────────
-let ac = null, master = null, enabled = true;
+let ac = null, master = null, sfxBus = null, ambientBus = null, enabled = true;
 
 function ctx(){
   if(!ac){
@@ -14,6 +14,8 @@ function ctx(){
     comp.attack.value = 0.004; comp.release.value = 0.16;
     master.connect(comp);
     comp.connect(ac.destination);
+    sfxBus = ac.createGain(); sfxBus.gain.value = 1; sfxBus.connect(master);
+    ambientBus = ac.createGain(); ambientBus.gain.value = 0.18; ambientBus.connect(master);
   }
   if(ac.state === 'suspended') ac.resume();
   return ac;
@@ -22,6 +24,12 @@ function ctx(){
 export function unlockAudio(){ ctx(); }
 export let volume = 0.28;
 export function setAudio(on){ enabled = on; applyVolume(); }
+export function setBusVolume(bus, v){
+  const a = ctx(); if(!a) return;
+  v = Math.max(0, Math.min(1, v));
+  if(bus === 'sfx' && sfxBus) sfxBus.gain.value = v;
+  if(bus === 'ambient' && ambientBus) ambientBus.gain.value = v * 0.5;
+}
 export function setVolume(v){ volume = Math.max(0, Math.min(1, v)); enabled = volume > 0; applyVolume(); }
 export function audioVolume(){ return volume; }
 function applyVolume(){ if(master) master.gain.value = enabled ? volume * 0.28 / 0.28 * 0.28 : 0; if(master && !enabled) master.gain.value = 0; }
@@ -39,7 +47,7 @@ function tone({ freq=440, type='sine', dur=0.12, gain=0.3, slide=0, delay=0, att
   g.gain.setValueAtTime(0, t0);
   g.gain.linearRampToValueAtTime(gain, t0+attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t0+dur);
-  o.connect(g); g.connect(master);
+  o.connect(g); g.connect(sfxBus || master);
   o.start(t0); o.stop(t0+dur+0.02);
 }
 
@@ -53,7 +61,7 @@ function noise({ dur=0.16, gain=0.22, filter=1200, delay=0 }={}){
   const src = a.createBufferSource(); src.buffer = buf;
   const bp = a.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = filter; bp.Q.value = 1.1;
   const g = a.createGain(); g.gain.value = gain;
-  src.connect(bp); bp.connect(g); g.connect(master);
+  src.connect(bp); bp.connect(g); g.connect(sfxBus || master);
   src.start(a.currentTime + delay);
 }
 
@@ -82,7 +90,7 @@ export function setAmbient(theme, on=true){
   const root = AMBIENT_ROOTS[theme] || 174.6;
   const g = a.createGain();
   g.gain.value = 0.0;
-  g.connect(master);
+  g.connect(ambientBus || master);
   g.gain.linearRampToValueAtTime(0.045, a.currentTime + 4);
   const oscs = [];
   [1, 1.5, 2.0].forEach((mul, i)=>{
