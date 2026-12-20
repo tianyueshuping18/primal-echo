@@ -1,5 +1,5 @@
 // ── 祈愿 ─────────────────────────────────────────────────────────
-import { CHARS, CHAR_BY_ID, WEAPONS, BANNERS } from './data.js';
+import { CHAR_BY_ID, WEAPONS, BANNERS } from './data.js';
 import { state, save, setPartySlot, partyIds, addWeapon, addRefine, refineOf, REFINE_CAP } from './state.js';
 import { pick, chance, rnd, toast } from './util.js';
 

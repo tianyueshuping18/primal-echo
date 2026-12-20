@@ -57,7 +57,8 @@ export class Combat {
     const d = ENEMIES[type];
     if(!d) return null;
     const ngMul = 1 + 0.25 * (state.ng || 0);
-    const scale = (1 + 0.05 * Math.max(0, this.teamLevel() - 20)) * ngMul;
+    const newbie = (this.world.chapter === 1 && !(state.ng || 0)) ? 0.85 : 1;   // 序章保护
+    const scale = (1 + 0.05 * Math.max(0, this.teamLevel() - 20)) * ngMul * newbie;
     const hp = Math.round(d.hp * scale), atk = Math.round(d.atk * scale);
     const e = {
       id: 'e'+(this.enemies.length+1)+'_'+type,

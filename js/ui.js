@@ -1,5 +1,5 @@
 // ── 界面：HUD / 面板 / 祈愿结果 ───────────────────────────────────
-import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE, ENEMIES, REACTIONS } from './data.js';
+import { CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, CHEST_TABLE, ENEMIES, REACTIONS } from './data.js';
 import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain, refineOf, REFINE_CAP, titleOf, reviveAll, buyRevive, REVIVE_COST, useHealFood, buyHealFood, HEAL_COST, useGuardFood, buyGuardFood, GUARD_COST,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
          SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
