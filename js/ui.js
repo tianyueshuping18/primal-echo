@@ -2,6 +2,7 @@
 import { CHARS, CHAR_BY_ID, ELEMENTS, BANNERS, WEAPONS, QUESTS, CHEST_TABLE } from './data.js';
 import { state, save, statsOf, activeId, levelCap, levelUpCost, canLevel, doLevel, questList, chain,
          refreshDaily, claimDaily, ACHIEVEMENTS, checkAchievements, todayKey, resonance,
+         SIDE_GOALS, sideValue, sideDone, sideClaimed, claimSide,
          ascendCost, canAscend, doAscend, ownedChars, setPartySlot, curQuest, questProgress,
          partyIds, hpOf, grant, awardText, wipe } from './state.js';
 import { pull, WISH_COST, pityInfo, equipWeapon } from './gacha.js';
@@ -158,7 +159,7 @@ export function openPanel(name, arg){
   root.innerHTML = ''; root.appendChild(wrap);
   const B = {
     party: panelParty, wish: panelWish, bag: panelBag, map: panelMap, menu: panelMenu, char: panelChar,
-    daily: panelDaily, ach: panelAch, trial: panelTrial, guide: panelGuide,
+    daily: panelDaily, ach: panelAch, trial: panelTrial, guide: panelGuide, side: panelSide,
   }[name];
   if(B) B(panel, arg);
   panel.querySelectorAll('[data-close]').forEach(b=> b.onclick = closePanel);
@@ -458,6 +459,7 @@ function panelMenu(panel){
         <button class="btn ghost" id="btnTrial" style="padding:6px 12px;font-size:12px">深渊回廊</button>
         <button class="btn ghost" id="btnGuide" style="padding:6px 12px;font-size:12px">新手引导</button>
         <button class="btn ghost" id="btnQuality" style="padding:6px 12px;font-size:12px">画质：高</button>
+        <button class="btn ghost" id="btnSide" style="padding:6px 12px;font-size:12px">支线目标</button>
       </div>
     </div>`;
   panel.appendChild(box);
@@ -483,6 +485,8 @@ function panelMenu(panel){
       sfx.ui();
     };
   }
+  const sb = panel.querySelector('#btnSide');
+  if(sb) sb.onclick = ()=> openPanel('side');
   const qb = panel.querySelector('#btnQuality');
   if(qb){
     const label = { high:'高', mid:'中', low:'低' };
@@ -790,4 +794,32 @@ function panelGuide(panel){
   const tip = el('div','mini','提示：拖动画面可以转视角；移动时视角会自动回到背后。');
   tip.style.cssText = 'margin-top:10px;color:#c8d8ee';
   panel.appendChild(tip);
+}
+
+
+// ── 支线目标 ──────────────────────────────────────
+function panelSide(panel){
+  panel.innerHTML = '';
+  const ch = state.chapter;
+  head(panel, `支线目标 · 第 ${ch} 章`, '在本章完成，随时领奖，不占主线进度');
+  const grid = el('div','grid'); grid.style.gap = '10px';
+  for(const g of SIDE_GOALS){
+    const val = Math.min(sideValue(g), g.need);
+    const done = sideDone(g), claimed = sideClaimed(ch, g.id);
+    const card = el('div','card' + (done ? ' s4' : ''));
+    card.innerHTML = `
+      <div class="row spread"><div class="nm">${g.name}</div>
+        <span class="tag">${claimed ? '已领取' : val + '/' + g.need}</span></div>
+      <div class="mini" style="margin-top:4px">${g.desc}　奖励 ${awardText(g.reward)}</div>
+      <div class="bar" style="margin-top:8px"><i style="width:${Math.round(val/g.need*100)}%"></i></div>`;
+    const b = el('button','btn', claimed ? '已领取' : done ? '领取奖励' : '未完成');
+    b.style.marginTop = '8px'; b.disabled = claimed || !done;
+    b.onclick = ()=>{
+      const r = claimSide(g);
+      if(r){ sfx.chest(); toast('领取成功　' + awardText(r), 2200); openPanel('side'); updateHUD(); }
+    };
+    card.appendChild(b);
+    grid.appendChild(card);
+  }
+  panel.appendChild(grid);
 }

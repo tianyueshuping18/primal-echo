@@ -122,6 +122,17 @@ check(Object.keys(raw.worlds).filter(k=> raw.worlds[k]).length >= 10, '存档覆
   Object.keys(raw.worlds).filter(k=> raw.worlds[k]).join(','));
 check(totalSteps === CHAPTER_COUNT * 6, '三十幕全部可推进', `${totalSteps}/60`);
 
+// ── 支线目标 ────────────────────────────────────
+const { SIDE_GOALS, claimSide } = S;
+S.state.counters[S.state.chapter] = { kill: 20, totem: 3, chest: 8, boss: 1, talk: {} };
+const primoB = state.primogems;
+const claimedReward = claimSide(SIDE_GOALS[0]);
+check(!!claimedReward, '支线：条件满足后可领取');
+check(state.primogems > primoB, '支线：奖励已发放', `+${claimedReward ? claimedReward.primogems : 0} 原石`);
+check(claimSide(SIDE_GOALS[0]) === null, '支线：不能重复领取');
+UI.openPanel('side'); frame(2); UI.closePanel();
+ok('支线：面板可开关');
+
 // ── 深渊回廊（无尽波次）─────────────────────────
 G.startTrial();
 frame(10);

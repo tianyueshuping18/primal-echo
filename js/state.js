@@ -35,6 +35,7 @@ export function newState(seed=20261220){
                 3:{ kill:0, totem:0, chest:0, boss:0, talk:{} } },
     daily: { date:'', tasks:[] },
     ach: {},
+    side: {},
     trial: { best: 0, runs: 0 },
     settings: { quality: 'high' },
     flags: { introSeen: false, created: false, bossHint: false, tut: {} },
@@ -64,6 +65,7 @@ export function load(){
   state.stats = Object.assign(base.stats, raw.stats || {});
   state.daily = Object.assign({ date:'', tasks:[] }, raw.daily || {});
   state.ach = Object.assign({}, raw.ach || {});
+  state.side = Object.assign({}, raw.side || {});
   state.trial = Object.assign({ best: 0, runs: 0 }, raw.trial || {});
   state.settings = Object.assign({ quality: 'high' }, raw.settings || {});
   state.counters = Object.assign({ 1:{}, 2:{}, 3:{} }, raw.counters || {});
@@ -341,4 +343,26 @@ export function checkAchievements(){
   }
   if(got.length) save();
   return got;
+}
+
+
+// ── 支线（每章四件可领奖的事）────────────────────────
+export const SIDE_GOALS = [
+  { id:'side_kill',  name:'清剿此地', desc:'本章击败 12 名敌人', need:12, stat:'kill',
+    reward:{ primogems:90, mora:800, books:2 } },
+  { id:'side_chest', name:'搜刮一空', desc:'本章开启 6 个宝箱', need:6, stat:'chest',
+    reward:{ primogems:120, mora:1000, books:2 } },
+  { id:'side_totem', name:'碑石归位', desc:'本章点亮 3 座方碑', need:3, stat:'totem',
+    reward:{ primogems:70, mora:600, books:1 } },
+  { id:'side_boss',  name:'斩首', desc:'本章击败首领', need:1, stat:'boss',
+    reward:{ primogems:150, mora:1500, books:3 } },
+];
+export function sideValue(goal){ return ctrs()[goal.stat] || 0; }
+export function sideDone(goal){ return sideValue(goal) >= goal.need; }
+export function sideClaimed(ch, id){ return !!state.side[ch + ':' + id]; }
+export function claimSide(goal){
+  const ch = state.chapter;
+  if(!sideDone(goal) || sideClaimed(ch, goal.id)) return null;
+  state.side[ch + ':' + goal.id] = Date.now();
+  grant(goal.reward); save(); return goal.reward;
 }
